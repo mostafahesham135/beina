@@ -523,6 +523,32 @@
       }
       return q2e;
     }
+    if (m.kind === 'poll') {
+      var pe = document.createElement('div'); pe.className = 'bgift'; pe.dataset.id = m.id;
+      try { var P = JSON.parse(m.body || '{}'); } catch (e) { var P = {}; }
+      var pt = document.createElement('div'); pt.className = 'bgift__t'; pt.textContent = '🗳️ تصويت';
+      pe.appendChild(pt);
+      var pq = document.createElement('div'); pq.className = 'bgift__n'; pq.textContent = P.q || '';
+      pe.appendChild(pq);
+      var votes = P.votes || {};
+      var opts = P.opts || [];
+      var my = votes[state.uid];
+      opts.forEach(function (o, i) {
+        var n = Object.keys(votes).filter(function (k) { return votes[k] === i; }).length;
+        var b2 = document.createElement('button');
+        b2.className = 'act__b'; b2.style.cssText = 'display:block;width:100%;text-align:start;margin-top:6px;' + (my === i ? 'background:#f5e7ea' : '');
+        b2.textContent = o + '  (' + nf.format(n) + ')';
+        b2.onclick = async function () {
+          var nv = Object.assign({}, votes); nv[state.uid] = i;
+          var r = await sb.from('messages').update({ body: JSON.stringify({ q: P.q, opts: opts, votes: nv }) }).eq('id', m.id);
+          if (r.error) return toast('مش عارفة أسجل');
+          m.body = JSON.stringify({ q: P.q, opts: opts, votes: nv });
+          var el4 = document.querySelector('[data-id="' + m.id + '"]'); if (el4) el4.replaceWith(bubble(m));
+        };
+        pe.appendChild(b2);
+      });
+      return pe;
+    }
     if (m.kind === 'quiz') {
       var qe = document.createElement('div'); qe.className = 'bgift'; qe.dataset.id = m.id;
       try { var Q = JSON.parse(m.body || '{}'); } catch (e) { var Q = {}; }
@@ -706,6 +732,7 @@
     box.appendChild(bubble(m)); scrollDown(true);
     cacheMsgs();
     renderStrip();
+    try { paintSuggestions(); } catch (e) {}
     if (m.sender !== state.uid) { pingRead(); try { playAlert(); } catch (e) {} }
   }
   function subscribe() {
@@ -755,6 +782,7 @@
     var v = $('#input').value.trim(); if (!v) return;
     $('#input').value = ''; $('#input').style.height = 'auto'; $('#btn-send').disabled = true;
     await insert(base('text', { body: v }));
+    if (HARSH.some(function (w) { return v.indexOf(w) >= 0; })) toast('الكلام ده ممكن يزعّل — متأكد؟');
     setReply(null);
   });
   var STICKERS = ['💗','😍','🥰','😘','🤍','💞','🌹','🌙','🫶','😂','🥺','😴','🍫','☕','🐣','💌','✨','🫂','😻','🌷','🎶','🧿'];
@@ -856,6 +884,20 @@
       await insert(base('quiz', { body: JSON.stringify(q) }));
     };
     body.appendChild(q2);
+
+    var b93 = document.createElement('button');
+    b93.className = 'add'; b93.style.marginTop = '8px'; b93.textContent = 'تصويت بينكم';
+    b93.onclick = async function () {
+      s.remove();
+      var q = await askText('سؤال التصويت', '');
+      if (!q || !q.trim()) return;
+      var o = await askText('الاختيارات، بينهم فاصلة (٢ لـ٤)', '');
+      if (!o) return;
+      var opts = o.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 4);
+      if (opts.length < 2) return toast('اكتب اختيارين على الأقل');
+      await insert(base('poll', { body: JSON.stringify({ q: q.trim().slice(0, 120), opts: opts, votes: {} }) }));
+    };
+    body.appendChild(b93);
 
     var b38 = document.createElement('button');
     b38.className = 'add'; b38.style.marginTop = '8px'; b38.textContent = 'خمن الصورة';
@@ -1494,6 +1536,11 @@
       };
       acts.appendChild(ab);
     }
+    var trb = document.createElement('a');
+    trb.className = 'act__b'; trb.textContent = 'ترجمها';
+    trb.href = 'https://translate.google.com/?sl=auto&tl=ar&text=' + encodeURIComponent((m.body || '').slice(0, 400));
+    trb.target = '_blank'; trb.rel = 'noopener';
+    acts.appendChild(trb);
     mo.querySelector('[data-a="reply"]').onclick = function () { setReply(m); mo.remove(); };
     mo.querySelector('[data-a="love"]').onclick = async function () {
       var em = m.reaction ? '' : '❤️';
@@ -2039,6 +2086,90 @@
     });
     m.querySelector('#mg-x').onclick = function () { m.remove(); };
   }
+
+  /* ================= ذكي ================= */
+  var SWEET = ['بحبك','حبيبي','حبيبتي','وحشتيني','وحشتني','قلبي','روحي','يا عمري','حياتي','أحبك','احبك','عسولة','قمر','يا قمر','تسلم','ربنا يخليك','كلامك حلو','مشتاق','مشتاقة'];
+  var HARSH = ['غبي','غبية','بضان','قرف','مش طايق','سيبيني','خلص','كرهتك','زفت','تعبان منك'];
+  var GIFTS = [
+    { n: 'بوكيه ورد صغير', p: 300 }, { n: 'شوكولاتة بلجيكي', p: 450 }, { n: 'سلسلة فضة بسيطة', p: 900 },
+    { n: 'عطر رجالي/حريمي', p: 1200 }, { n: 'ساعة بسيطة', p: 1500 }, { n: 'شنطة صغيرة', p: 2000 }, { n: 'تليفون/سماعة', p: 4000 }
+  ];
+  var OUTINGS = [
+    'قعدة على النيل بالليل', 'فطار بره بدري', 'سينما + أكل بعدها', 'مشي في مكان هادي',
+    'زيارة مكان جديد في البلد', 'قعدة في كافيه بعيد عن الزحمة', 'أكل بيتي معمول مع بعض', 'طلعة بحر لو قريبين'
+  ];
+  var NIGHT = ['إيه أحلى حاجة حصلت النهارده؟', 'مين فينا اللي كان محتاج حضن النهارده؟', 'إيه الحاجة الصغيرة اللي عملتها عشاني؟', 'لو الدنيا كانت هدية، هي هتكون إيه؟', 'إيه أول حاجة عجبتك فيّ؟'];
+  function countSweet(msgs) { var a = 0, b = 0; msgs.forEach(function (m) { if (!m.body || m.kind !== 'text') return; var t = m.body; var hit = SWEET.some(function (w) { return t.indexOf(w) >= 0; }); if (!hit) return; if (m.sender === state.uid) a++; else b++; }); return { a: a, b: b }; }
+  function firstLove() {
+    for (var i = 0; i < state.msgs.length; i++) {
+      var m = state.msgs[i];
+      if (m.kind === 'text' && m.body && (m.body.indexOf('بحبك') >= 0 || m.body.indexOf('احبك') >= 0 || m.body.indexOf('أحبك') >= 0)) return m;
+    }
+    return null;
+  }
+  function suggestReplies() {
+    var last = null;
+    for (var i = state.msgs.length - 1; i >= 0; i--) { if (state.msgs[i].sender !== state.uid) { last = state.msgs[i]; break; } }
+    if (!last) return [];
+    var t = last.body || '';
+    if (/[?؟]/.test(t)) return ['أيوة', 'لأ', 'هقولك حالاً'];
+    if (last.kind === 'photo') return ['حلوة أوي ♥', 'شوفتها وحبيتها', 'وريني تاني'];
+    if (last.kind === 'voice') return ['سمعتها ♥', 'صوتك حلو', 'هرد عليك بصوت'];
+    if (SWEET.some(function (w) { return t.indexOf(w) >= 0; })) return ['وأنا أكتر ♥', 'قلبي', 'وحشتيني'];
+    return ['حاضر', 'بحبك ♥', 'كلامك صح'];
+  }
+  function paintSuggestions() {
+    var host = document.getElementById('sugg');
+    if (!host) return;
+    var list = suggestReplies();
+    host.innerHTML = list.map(function (t) { return '<button class="sugg__b">' + esc(t) + '</button>'; }).join('');
+    Array.prototype.forEach.call(host.querySelectorAll('.sugg__b'), function (b) {
+      b.onclick = async function () { host.innerHTML = ''; await insert(base('text', { body: b.textContent })); };
+    });
+  }
+  function digest() {
+    var now = Date.now(), day = state.msgs.filter(function (m) { return m.created_at && now - new Date(m.created_at).getTime() < 86400000; });
+    var t = day.filter(function (m) { return m.kind === 'text'; }).length;
+    var p = day.filter(function (m) { return m.kind === 'photo' || m.kind === 'video'; }).length;
+    var v = day.filter(function (m) { return m.kind === 'voice'; }).length;
+    return 'آخر ٢٤ ساعة: ' + nf.format(t) + ' رسالة · ' + nf.format(p) + ' صورة · ' + nf.format(v) + ' فويس';
+  }
+  function printMemory() {
+    var w = window.open('', '_blank');
+    if (!w) return toast('المتصفح منع النافذة');
+    var rows = state.msgs.filter(function (m) { return m.kind === 'text' || m.kind === 'note'; }).slice(-300).map(function (m) {
+      var who = m.sender === state.uid ? ((state.me && state.me.name) || 'أنا') : ((state.partner && state.partner.name) || 'التاني');
+      var d = m.created_at ? new Date(m.created_at).toLocaleString('ar-EG') : '';
+      return '<div class="row"><b>' + (m.kind === 'note' ? '♥' : who) + '</b> <span>' + esc(m.body || '') + '</span><i>' + esc(d) + '</i></div>';
+    }).join('');
+    w.document.write('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ذكرياتنا</title><style>body{font-family:system-ui;padding:24px;line-height:1.7}h1{font-size:20px}.row{border-bottom:1px solid #eee;padding:6px 0}.row i{color:#999;font-size:11px;margin-inline-start:8px}</style></head><body><h1>ذكرياتنا</h1>' + rows + '<script>window.print()</script></body></html>');
+    w.document.close();
+  }
+  async function openSmart() {
+    var sh = document.createElement('div'); sh.className = 'sheet';
+    sh.innerHTML = '<div class="sheet__top"><div class="sheet__t">حاجات ذكية</div><button class="sheet__x">×</button></div><div class="sheet__body" id="sm"></div>';
+    document.body.appendChild(sh);
+    sh.querySelector('.sheet__x').onclick = function () { sh.remove(); };
+    var b = sh.querySelector('#sm');
+    var g = GIFTS.filter(function (x) { return x.p <= (parseInt(localStorage.getItem('gift_budget') || '1500', 10)); });
+    var o = OUTINGS[Math.floor(Math.random() * OUTINGS.length)];
+    b.innerHTML =
+      '<div class="card"><p class="card__t">هدية على ميزانية</p><p class="q__s">ميزانيتك: ' + nf.format(parseInt(localStorage.getItem('gift_budget') || '1500', 10)) + ' ج</p>' +
+      '<div class="act" style="gap:6px;flex-wrap:wrap;margin:8px 0">' + [500, 1000, 1500, 3000].map(function (v) { return '<button class="act__b" data-bud="' + v + '">' + nf.format(v) + '</button>'; }).join('') + '</div>' +
+      (g.length ? g.map(function (x) { return '<div class="lbx__cm">' + esc(x.n) + ' — حوالي ' + nf.format(x.p) + ' ج</div>'; }).join('') : '<p class="q__s">مفيش اقتراح في الحد ده</p>') + '</div>' +
+      '<div class="card"><p class="card__t">خروجة قريبة</p><p class="q__s" id="sm-out">' + esc(o) + '</p><div class="act" style="margin-top:8px"><button class="act__b" id="sm-out2">واحدة تانية</button><button class="act__b" id="sm-outs">ابعتها</button></div></div>' +
+      '<div class="card"><p class="card__t">ترجمة رسالة</p><p class="q__s">افتح أي رسالة، ومن القائمة اختار «ترجمها» — بتفتح في جوجل ترانسليت. مفيش ترجمة جوه الأبليكيشن من غير خدمة مدفوعة.</p></div>' +
+      '<div class="card"><p class="card__t">تصدير ذكريات PDF</p><p class="q__s">يفتح صفحة فيها كلامكم، وتطبعها PDF من المتصفح.</p><button class="add" id="sm-pdf" style="margin-top:8px">افتح التصدير</button></div>' +
+      '<div class="card"><p class="card__t">سؤال قبل النوم</p><p class="q__s" id="sm-nq">' + esc(NIGHT[Math.floor(Math.random() * NIGHT.length)]) + '</p><div class="act" style="margin-top:8px"><button class="act__b" id="sm-nq2">سؤال تاني</button><button class="act__b" id="sm-nqs">ابعته</button></div></div>';
+    Array.prototype.forEach.call(b.querySelectorAll('[data-bud]'), function (x) {
+      x.onclick = function () { localStorage.setItem('gift_budget', x.dataset.bud); sh.remove(); openSmart(); };
+    });
+    b.querySelector('#sm-out2').onclick = function () { b.querySelector('#sm-out').textContent = OUTINGS[Math.floor(Math.random() * OUTINGS.length)]; };
+    b.querySelector('#sm-outs').onclick = async function () { await insert(base('text', { body: 'تعالي نعمل حاجة: ' + b.querySelector('#sm-out').textContent })); toast('بعتت'); };
+    b.querySelector('#sm-nq2').onclick = function () { b.querySelector('#sm-nq').textContent = NIGHT[Math.floor(Math.random() * NIGHT.length)]; };
+    b.querySelector('#sm-nqs').onclick = async function () { await insert(base('text', { body: b.querySelector('#sm-nq').textContent })); toast('بعتت'); };
+    b.querySelector('#sm-pdf').onclick = function () { printMemory(); };
+  }
   function renderUs() {
     var box = $('#us'); if (!box) return;
     var first = state.msgs.length ? state.msgs[0].created_at : null;
@@ -2109,6 +2240,20 @@
     h += '<div class="card"><p class="card__t">فيديو من صوركم</p><p class="q__s">عرض سريع لكل صوركم مع بعض</p>' +
       '<button class="add" id="us-slides" style="margin-top:8px">شغّل العرض</button></div>';
 
+    var sw = countSweet(state.msgs);
+    h += '<div class="card"><p class="card__t">عدّاد الكلام الحلو</p><p class="q__s">انت ' + nf.format(sw.a) + ' · ' + esc((state.partner && state.partner.name) || 'التاني') + ' ' + nf.format(sw.b) + '</p></div>';
+    var fl = firstLove();
+    if (fl) h += '<div class="card"><p class="card__t">أول مرة قلنا بحبك</p><p class="q__s">«' + esc((fl.body || '').slice(0, 60)) + '»</p><p class="q__s">' + esc(new Date(fl.created_at).toLocaleDateString('ar-EG')) + '</p></div>';
+    var wish = (state.kv.wish && state.kv.wish.list) || [];
+    h += '<div class="card"><p class="card__t">قايمة أمنيات</p>' + (wish.length ? wish.map(function (w, i) { return '<div class="lbx__cm">• ' + esc(w) + '</div>'; }).join('') : '<p class="q__s">لسه فاضية</p>') + '<button class="add" id="us-wish" style="margin-top:8px">ضيف أمنية</button></div>';
+    var todo = (state.kv.todo && state.kv.todo.list) || [];
+    h += '<div class="card"><p class="card__t">حاجات نعملها مع بعض</p>' + (todo.length ? todo.map(function (w) { return '<div class="lbx__cm">• ' + esc(w) + '</div>'; }).join('') : '<p class="q__s">لسه فاضية</p>') + '<button class="add" id="us-todo" style="margin-top:8px">ضيف حاجة</button></div>';
+    var places = (state.kv.places && state.kv.places.list) || [];
+    h += '<div class="card"><p class="card__t">أماكن روحناها</p>' + (places.length ? places.map(function (w) { return '<div class="lbx__cm"><a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(w) + '" target="_blank" rel="noopener" style="color:var(--rose2)">' + esc(w) + '</a></div>'; }).join('') : '<p class="q__s">لسه مفيش أماكن</p>') + '<button class="add" id="us-place" style="margin-top:8px">ضيف مكان</button></div>';
+    var moments = (state.kv.moments && state.kv.moments.list) || [];
+    h += '<div class="card"><p class="card__t">لحظات محفوظة</p>' + (moments.length ? moments.slice(-5).map(function (w) { return '<div class="lbx__cm">' + esc(w.t) + ' — ' + esc(w.d) + '</div>'; }).join('') : '<p class="q__s">لسه مفيش لحظات</p>') + '<button class="add" id="us-mom" style="margin-top:8px">احفظ لحظة</button></div>';
+    h += '<div class="card"><p class="card__t">صورة عشوائية</p><p class="q__s">من ذكرياتكم</p><button class="add" id="us-rand" style="margin-top:8px">هات صورة</button></div>';
+    h += '<div class="card"><p class="card__t">حاجات ذكية</p><p class="q__s">هدية، خروجة، سؤال قبل النوم، تصدير.</p><button class="add" id="us-smart" style="margin-top:8px">افتح</button></div>';
     h += '<div class="card"><p class="card__t">تقرير الأسبوع</p><p class="q__s">' +
       nf.format(wkMsgs) + ' رسالة و ' + nf.format(wkMedia) + ' صورة وصوت الأسبوع ده</p></div>';
     box.innerHTML = h;
@@ -2165,6 +2310,17 @@
         if (await setKv('songs', { list: arr3 })) renderUs();
       };
     });
+    $('#us-smart').onclick = function () { openSmart(); };
+    $('#us-wish').onclick = async function () { var v = await askText('أمنية', ''); if (!v || !v.trim()) return; var l = ((state.kv.wish && state.kv.wish.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('wish', { list: l })) renderUs(); };
+    $('#us-todo').onclick = async function () { var v = await askText('حاجة نعملها مع بعض', ''); if (!v || !v.trim()) return; var l = ((state.kv.todo && state.kv.todo.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('todo', { list: l })) renderUs(); };
+    $('#us-place').onclick = async function () { var v = await askText('اسم المكان', ''); if (!v || !v.trim()) return; var l = ((state.kv.places && state.kv.places.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('places', { list: l })) renderUs(); };
+    $('#us-mom').onclick = async function () { var v = await askText('اللحظة اللي عايز تحفظها', ''); if (!v || !v.trim()) return; var l = ((state.kv.moments && state.kv.moments.list) || []).concat([{ t: v.trim().slice(0, 120), d: new Date().toISOString().slice(0, 10) }]); if (await setKv('moments', { list: l })) renderUs(); };
+    $('#us-rand').onclick = function () {
+      var items = mediaList().filter(function (x) { return x.k === 'photo'; });
+      if (!items.length) return toast('لسه مفيش صور');
+      var pick = items[Math.floor(Math.random() * items.length)];
+      mediaUrl(pick.p).then(function (u) { if (u) lightbox(u); });
+    };
     $('#us-slides').onclick = function () {
       var items = mediaList().filter(function (x) { return x.k === 'photo'; });
       if (!items.length) return toast('لسه مفيش صور');
