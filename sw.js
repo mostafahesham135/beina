@@ -1,4 +1,4 @@
-var CACHE = 'beina-v3';
+var CACHE = 'beina-v5';
 var SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
