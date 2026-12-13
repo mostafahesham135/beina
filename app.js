@@ -369,6 +369,15 @@
     } catch (e) {}
 
     $('#boot').hidden = true; $('#gate').hidden = true; $('#app').hidden = false;
+    var sp = localStorage.getItem('look_splash');
+    if (sp) {
+      var spEl = document.createElement('div');
+      spEl.className = 'splash';
+      spEl.style.backgroundImage = 'url(' + sp + ')';
+      document.body.appendChild(spEl);
+      setTimeout(function () { spEl.remove(); }, 1400);
+    }
+    applyLook();
     paintTop();
     var st = await sb.from('story').select('data').eq('room', state.room).maybeSingle();
     state.story = (st.data && st.data.data) || null;
@@ -665,6 +674,11 @@
     return el;
   }
   function scrollDown(smooth) { var b = $('#msgs'); requestAnimationFrame(function () { b.scrollTo({ top: b.scrollHeight, behavior: smooth === false ? 'auto' : 'smooth' }); }); }
+  function playAlert() {
+    var p = localStorage.getItem('alert_sound');
+    if (!p) return;
+    mediaUrl(p).then(function (u) { if (u) { try { new Audio(u).play().catch(function () {}); } catch (e) {} } });
+  }
   function addMsg(m) {
     if (state.msgs.some(function (x) { return x.id === m.id; })) return;
     state.msgs.push(m);
@@ -674,7 +688,7 @@
     box.appendChild(bubble(m)); scrollDown(true);
     cacheMsgs();
     renderStrip();
-    if (m.sender !== state.uid) pingRead();
+    if (m.sender !== state.uid) { pingRead(); try { playAlert(); } catch (e) {} }
   }
   function subscribe() {
     sb.channel('r-' + state.room)
@@ -1776,6 +1790,8 @@
     rose: { '--cream': '#fdf7f1', '--cream2': '#f7ece1', '--card': '#fffdfa', '--rose': '#b3566a', '--rose2': '#8d3d4e', '--rose3': '#d98b9c', '--ink': '#2e2622', '--ink2': '#7d6b63', '--line': '#eadfd6' },
     night: { '--cream': '#191315', '--cream2': '#221a1d', '--card': '#241c1f', '--rose': '#d98b9c', '--rose2': '#f0b6c3', '--rose3': '#b3566a', '--ink': '#f6ece8', '--ink2': '#bda9a2', '--line': '#3a2d31' },
     sea: { '--cream': '#f2f7f8', '--cream2': '#e4eef0', '--card': '#fbfefe', '--rose': '#3d7d86', '--rose2': '#2b5c63', '--rose3': '#7fb0b6', '--ink': '#1e2c2e', '--ink2': '#5f7376', '--line': '#d6e4e6' },
+    eid: { '--cream': '#f3f8f2', '--cream2': '#e6f0e3', '--card': '#fbfdfa', '--rose': '#2f7d4f', '--rose2': '#1f5a37', '--rose3': '#8bc39c', '--ink': '#1f2a22', '--ink2': '#5f7263', '--line': '#d8e6da' },
+    ramadan: { '--cream': '#f6f2fb', '--cream2': '#ece3f6', '--card': '#fdfbff', '--rose': '#6b4fa0', '--rose2': '#4b3277', '--rose3': '#a68bd0', '--ink': '#241f2e', '--ink2': '#6a6278', '--line': '#e2d9f0' },
     sand: { '--cream': '#fbf5ea', '--cream2': '#f3e8d4', '--card': '#fffdf7', '--rose': '#a9762f', '--rose2': '#7d5520', '--rose3': '#d3a86a', '--ink': '#2e2622', '--ink2': '#7d6b63', '--line': '#e8dcc4' }
   };
   var FONTS = { amiri: '"Amiri","Times New Roman",serif', cairo: '"Cairo","Segoe UI",sans-serif', plex: '"IBM Plex Sans Arabic",system-ui,sans-serif' };
@@ -1785,6 +1801,13 @@
     Object.keys(th).forEach(function (k) { document.documentElement.style.setProperty(k, th[k]); });
     var f = localStorage.getItem('look_font') || 'amiri';
     document.documentElement.style.setProperty('--disp', FONTS[f] || FONTS.amiri);
+    var bg = localStorage.getItem('look_bg');
+    var msgsEl = document.getElementById('msgs');
+    if (msgsEl) {
+      msgsEl.style.backgroundImage = bg ? 'url(' + bg + ')' : '';
+      msgsEl.style.backgroundSize = 'cover';
+      msgsEl.style.backgroundPosition = 'center';
+    }
     var sz = localStorage.getItem('look_size') || '1';
     document.documentElement.style.setProperty('--scale', sz);
     document.body.style.zoom = sz === '1' ? '' : sz;
@@ -1801,13 +1824,19 @@
       var sz = localStorage.getItem('look_size') || '1';
       b.innerHTML =
         '<div class="card"><p class="card__t">الألوان</p><div class="act" style="flex-wrap:wrap;gap:8px">' +
-        [['rose', 'وردي'], ['night', 'ليلي'], ['sea', 'بحر'], ['sand', 'رملي']].map(function (x) {
+        [['rose', 'وردي'], ['night', 'ليلي'], ['sea', 'بحر'], ['sand', 'رملي'], ['eid', 'العيد'], ['ramadan', 'رمضان']].map(function (x) {
           return '<button class="act__b" data-th="' + x[0] + '" style="' + (t === x[0] ? 'background:#f5e7ea;' : '') + '">' + x[1] + '</button>';
         }).join('') + '</div></div>' +
         '<div class="card"><p class="card__t">الخط</p><div class="act" style="flex-wrap:wrap;gap:8px">' +
         [['amiri', 'أميري'], ['cairo', 'القاهرة'], ['plex', 'بلكس']].map(function (x) {
           return '<button class="act__b" data-fn="' + x[0] + '" style="' + (f === x[0] ? 'background:#f5e7ea;' : '') + '">' + x[1] + '</button>';
         }).join('') + '</div></div>' +
+        '<div class="card"><p class="card__t">خلفية الشات</p><p class="q__s">صورة من عندك تبقى ورا الرسايل.</p>' +
+        '<div class="act" style="gap:8px;margin-top:8px"><button class="act__b" id="lk-bg">اختار صورة</button><button class="act__b" id="lk-bgx">شيلها</button></div></div>' +
+        '<div class="card"><p class="card__t">شاشة الفتح</p><p class="q__s">صورة تظهر لحظة لما تفتح الأبليكيشن.</p>' +
+        '<div class="act" style="gap:8px;margin-top:8px"><button class="act__b" id="lk-sp">اختار صورة</button><button class="act__b" id="lk-spx">شيلها</button></div></div>' +
+        '<div class="card"><p class="card__t">صوت التنبيه</p><p class="q__s">يشتغل والتطبيق مفتوح، ويبقى فويس من فويساتكم.</p>' +
+        '<div class="act" style="gap:8px;margin-top:8px"><button class="act__b" id="lk-snd">اختار فويس</button><button class="act__b" id="lk-sndx">صوت عادي</button></div></div>' +
         '<div class="card"><p class="card__t">حجم الخط</p><div class="act" style="gap:8px">' +
         [['0.92', 'أصغر'], ['1', 'عادي'], ['1.12', 'أكبر']].map(function (x) {
           return '<button class="act__b" data-sz="' + x[0] + '" style="' + (sz === x[0] ? 'background:#f5e7ea;' : '') + '">' + x[1] + '</button>';
@@ -1815,6 +1844,35 @@
       Array.prototype.forEach.call(b.querySelectorAll('[data-th]'), function (x) { x.onclick = function () { localStorage.setItem('look_theme', x.dataset.th); applyLook(); paint(); }; });
       Array.prototype.forEach.call(b.querySelectorAll('[data-fn]'), function (x) { x.onclick = function () { localStorage.setItem('look_font', x.dataset.fn); applyLook(); paint(); }; });
       Array.prototype.forEach.call(b.querySelectorAll('[data-sz]'), function (x) { x.onclick = function () { localStorage.setItem('look_size', x.dataset.sz); applyLook(); paint(); }; });
+      var bgIn = document.getElementById('lk-bg'), spIn = document.getElementById('lk-sp');
+      function pickImg(cb) {
+        var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+        f.onchange = function () {
+          var file = f.files && f.files[0]; if (!file) return;
+          var img = new Image(), u = URL.createObjectURL(file);
+          img.onload = function () {
+            var sc = Math.min(1, 900 / Math.max(img.width, img.height));
+            var cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(u);
+            cb(cv.toDataURL('image/jpeg', 0.75));
+          };
+          img.src = u;
+        };
+        f.click();
+      }
+      bgIn.onclick = function () { pickImg(function (d) { localStorage.setItem('look_bg', d); applyLook(); toast('اتظبطت'); }); };
+      document.getElementById('lk-bgx').onclick = function () { localStorage.removeItem('look_bg'); applyLook(); toast('اتشالت'); };
+      spIn.onclick = function () { pickImg(function (d) { localStorage.setItem('look_splash', d); toast('اتظبطت'); }); };
+      document.getElementById('lk-spx').onclick = function () { localStorage.removeItem('look_splash'); toast('اتشالت'); };
+      document.getElementById('lk-snd').onclick = async function () {
+        var vs = state.msgs.filter(function (m) { return m.kind === 'voice' && m.media_path; });
+        if (!vs.length) return toast('لسه مفيش فويس');
+        var pick = vs[Math.floor(Math.random() * vs.length)];
+        localStorage.setItem('alert_sound', pick.media_path);
+        toast('صوت التنبيه بقى فويس من فويساتكم');
+      };
+      document.getElementById('lk-sndx').onclick = function () { localStorage.removeItem('alert_sound'); toast('رجع الصوت العادي'); };
     }
     paint();
   }
@@ -1898,6 +1956,8 @@
       '<div class="card"><p class="card__t">تصدير مشفر</p><p class="q__s">ملف فيه رسايلكم متقفل بكلمة سر انت بتكتبها. لسه مفيش استرجاع جوه الأبليكيشن — ده تصدير مش نسخة احتياطية، ولو نسيت كلمة السر الملف مش هيتفتح.</p>' +
       '<button class="add" id="pv-backup" style="margin-top:8px">نزّل التصدير</button></div>' +
       '<div class="card"><p class="card__t">مين يقدر يدخل</p><p class="q__s">الغرفة دي مقفولة على مقعدين بالظبط، ومحدش يدخل غير بالكود اللي انت بتبعته. بس خد بالك: الكود + الاسم مش تأكيد هوية — أي حد معاه الكود ويختار اسم يقدر ياخد المقعد. قفل الـ٤ أرقام بيمنع حد ياخد مقعدك من جهاز تاني، لكنه مش بيثبت مين انت.</p></div>' +
+      '<div class="card"><p class="card__t">إخفاء نص الإشعارات</p><p class="q__s">الإشعار يبقى «رسالة جديدة» من غير اسم ولا كلام، لو حد شاف شاشتك.</p>' +
+      '<button class="add" id="pv-hide" style="margin-top:8px">' + ((state.kv.hidepush && state.kv.hidepush.on) ? 'شيل الإخفاء' : 'فعّل الإخفاء') + '</button></div>' +
       '<div class="card"><p class="card__t">اخرج من كل الأجهزة</p><p class="q__s">أي جهاز تاني فاتح الغرفة هيطلع بره، وهتحتاج الكود تاني.</p>' +
       '<button class="add" id="pv-out" style="margin-top:8px">اطلع من الباقي</button></div>' +
       '<div class="card"><p class="card__t">الشكل</p><p class="q__s">ألوان، خط، وحجم الخط.</p><button class="add" id="pv-look" style="margin-top:8px">افتح الشكل</button></div>' +
@@ -1906,6 +1966,10 @@
     b.querySelector('#pv-lock').onclick = async function () {
       if (on) { localStorage.removeItem('app_lock'); localStorage.removeItem('app_lock_id'); toast('اتشال القفل'); sh.remove(); }
       else if (await enableLock()) sh.remove();
+    };
+    b.querySelector('#pv-hide').onclick = async function () {
+      var on2 = !(state.kv.hidepush && state.kv.hidepush.on);
+      if (await setKv('hidepush', { on: on2 })) { toast(on2 ? 'الإشعارات بقت مخفية' : 'الإشعارات رجعت زي الأول'); sh.remove(); openPrivacy(); }
     };
     b.querySelector('#pv-out').onclick = async function () {
       var cur = (state.kv.epoch && state.kv.epoch.n) || 0;
