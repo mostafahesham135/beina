@@ -285,7 +285,7 @@
     body.querySelector('#adm-pitch').onclick = function () {
       var txt = 'بينا — أبليكيشن خاص ليكو انتو الاتنين 🤍\n\n• مكان مقفول عليكو انتو بس، مش على السوشيال ميديا.\n• رسايل وصور وفويس، وكل حاجة بتوصل في نفس اللحظة.\n• بيتثبت على الشاشة الرئيسية زي أي أبليكيشن.\n• رسايل حلوة بتوصلكو لوحدها، وألعاب وذكريات وعدّاد للأيام.\n• محدش يدخل غير بالكود اللي انت بتبعته، والغرفة مقفولة على مقعدين.\n\nالكود: ';
       var m = modal('<div class="modal__card"><p style="font-size:14px;line-height:1.7;white-space:pre-wrap" id="pitch-t"></p>' +
-        '<div class="act"><button class="act__b" id="pitch-copy">انسخ الشرح</button><a class="act__b" id="pitch-wa" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">واتساب</a></div></div>');
+        '<div class="act"><a class="act__b" href="sell-page.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">افتح صفحة الشرح</a><button class="act__b" id="pitch-copy">انسخ الشرح</button><a class="act__b" id="pitch-wa" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">واتساب</a></div></div>');
       m.querySelector('#pitch-t').textContent = txt;
       m.querySelector('#pitch-copy').onclick = function () { navigator.clipboard.writeText(txt).then(function () { toast('اتنسخ'); }); };
       m.querySelector('#pitch-wa').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
