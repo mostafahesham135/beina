@@ -431,6 +431,16 @@
       longPress(st, function () { msgActions(m); });
       return st;
     }
+    if (m.kind === 'gift') {
+      var gf = document.createElement('div'); gf.className = 'bgift';
+      gf.innerHTML = '<div class="bgift__t">🎵 هدية</div><div class="bgift__n"></div>';
+      gf.querySelector('.bgift__n').textContent = m.body || '';
+      var gl = document.createElement('a');
+      gl.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m.body || '');
+      gl.target = '_blank'; gl.rel = 'noopener'; gl.className = 'bgift__l'; gl.textContent = 'دوس تسمعها';
+      gf.appendChild(gl);
+      return gf;
+    }
     if (m.kind === 'note') {
       var ne = document.createElement('div');
       ne.className = 'bnote';
@@ -471,6 +481,7 @@
       for (var i = 0; i < 16; i++) bars += '<i style="height:' + (7 + ((i * 7) % 17)) + 'px"></i>';
       wrap.innerHTML = '<button class="voice__btn" aria-label="تشغيل">' + playIcon() + '</button>' + bars + '</div><span class="voice__time">' + dur(m.media_ms || 0) + '</span>';
       el.appendChild(wrap);
+      if (m.body) { var tr = document.createElement('div'); tr.className = 'voice__tr'; tr.textContent = m.body; el.appendChild(tr); }
       var audio = null;
       wrap.querySelector('.voice__btn').addEventListener('click', async function (ev) {
         ev.stopPropagation();
@@ -572,6 +583,38 @@
     own.className = 'add'; own.style.marginTop = '14px'; own.textContent = 'ستيكر من صورة عندك';
     own.onclick = function () { s.remove(); var f = document.getElementById('file-sticker'); if (f) f.click(); };
     body.appendChild(own);
+
+    var oldv = document.createElement('button');
+    oldv.className = 'add'; oldv.style.marginTop = '8px'; oldv.textContent = 'ابعت فويس قديم تاني';
+    oldv.onclick = async function () {
+      var vs = state.msgs.filter(function (m) { return m.kind === 'voice' && m.media_path; });
+      if (!vs.length) return toast('لسه مفيش فويس قديم');
+      s.remove();
+      var pick = vs[Math.floor(Math.random() * vs.length)];
+      await insert(base('voice', { media_path: pick.media_path, media_mime: pick.media_mime, media_ms: pick.media_ms || 0, body: pick.body || '' }));
+    };
+    body.appendChild(oldv);
+
+    var gift = document.createElement('button');
+    gift.className = 'add'; gift.style.marginTop = '8px'; gift.textContent = 'هدية أغنية';
+    gift.onclick = async function () {
+      s.remove();
+      var nm = await askText('اسم الأغنية اللي عايز تبعتها هدية', '');
+      if (!nm || !nm.trim()) return;
+      await insert(base('gift', { body: nm.trim().slice(0, 80) }));
+    };
+    body.appendChild(gift);
+
+    var alarm = document.createElement('button');
+    alarm.className = 'add'; alarm.style.marginTop = '8px'; alarm.textContent = 'منبه بصوتنا';
+    alarm.onclick = async function () {
+      s.remove();
+      var t = await askText('المنبه بكام؟ اكتب زي 07:30 (بيشتغل والتطبيق مفتوح)', '');
+      if (!t || !/^\d{1,2}:\d{2}$/.test(t.trim())) return toast('اكتب الوقت زي 07:30');
+      localStorage.setItem('alarm', t.trim());
+      toast('المنبه متظبط على ' + t.trim());
+    };
+    body.appendChild(alarm);
     var note = document.createElement('p');
     note.className = 'q__s'; note.style.marginTop = '14px';
     note.textContent = 'دوس على الستيكر وهيبعت على طول.';
@@ -610,10 +653,24 @@
       return;
     }
     var url = URL.createObjectURL(f);
-    var m = modal('<div class="modal__card" style="padding:12px"><img id="flt-img" style="width:100%;max-height:46vh;object-fit:contain;border-radius:14px" />' +
+    var m = modal('<div class="modal__card" style="padding:12px"><div style="position:relative;line-height:0"><img id="flt-img" style="width:100%;max-height:46vh;object-fit:contain;border-radius:14px" />' +
+      '<canvas id="flt-cv" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;border-radius:14px"></canvas></div>' +
       '<div id="flt-row" style="display:flex;gap:6px;overflow-x:auto;padding:10px 0"></div>' +
-      '<div class="act"><button class="act__b" id="flt-ok">ابعت</button><button class="act__b" id="flt-x">لأ</button></div></div>');
+      '<div class="act"><button class="act__b" id="flt-draw">ارسم</button><button class="act__b" id="flt-ok">ابعت</button><button class="act__b" id="flt-x">لأ</button></div></div>');
     var img = m.querySelector('#flt-img'); img.src = url;
+    var cvO = m.querySelector('#flt-cv'), gO = cvO.getContext('2d'), drawing = false;
+    var sizing = setInterval(function () {
+      if (img.clientWidth && cvO.width !== img.clientWidth) { cvO.width = img.clientWidth; cvO.height = img.clientHeight; }
+    }, 300);
+    setTimeout(function () { clearInterval(sizing); }, 4000);
+    var penOn = false;
+    m.querySelector('#flt-draw').onclick = function () { penOn = !penOn; this.style.background = penOn ? '#f5e7ea' : ''; cvO.style.pointerEvents = penOn ? 'auto' : 'none'; };
+    cvO.style.pointerEvents = 'none';
+    function pt(e) { var r = cvO.getBoundingClientRect(); return { x: (e.clientX - r.left) * (cvO.width / r.width), y: (e.clientY - r.top) * (cvO.height / r.height) }; }
+    cvO.addEventListener('pointerdown', function (e) { if (!penOn) return; drawing = true; var p = pt(e); gO.beginPath(); gO.moveTo(p.x, p.y); gO.lineWidth = 5; gO.strokeStyle = '#e0607a'; gO.lineCap = 'round'; });
+    cvO.addEventListener('pointermove', function (e) { if (!drawing) return; var p = pt(e); gO.lineTo(p.x, p.y); gO.stroke(); });
+    cvO.addEventListener('pointerup', function () { drawing = false; });
+    cvO.addEventListener('pointerleave', function () { drawing = false; });
     var cur = 0, row = m.querySelector('#flt-row');
     FILTERS.forEach(function (ff, i) {
       var b = document.createElement('button');
@@ -633,6 +690,8 @@
         var g = cv.getContext('2d');
         var ff2 = FILTERS[cur].f; if (ff2 !== 'none') g.filter = ff2;
         g.drawImage(pic, 0, 0, cv.width, cv.height);
+        g.filter = 'none';
+        if (cvO.width) g.drawImage(cvO, 0, 0, cv.width, cv.height);
         var blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.82); });
         URL.revokeObjectURL(url);
         toast('بنبعتها…');
@@ -641,7 +700,23 @@
       } catch (e) { console.error(e); toast('الصورة مبعتتش'); }
     };
   });
-  var rec = null, chunks = [], startedAt = 0, tick = null, recMime = '';
+  var rec = null, chunks = [], startedAt = 0, tick = null, recMime = '', trText = '', trRec = null;
+  function startTr() {
+    trText = '';
+    try {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      trRec = new SR(); trRec.lang = 'ar-EG'; trRec.continuous = true; trRec.interimResults = true;
+      trRec.onresult = function (e) {
+        var t = '';
+        for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' ';
+        trText = t.trim();
+      };
+      trRec.onerror = function () {};
+      trRec.start();
+    } catch (e) { trRec = null; }
+  }
+  function stopTr() { try { if (trRec) trRec.stop(); } catch (e) {} trRec = null; }
   $('#btn-mic').addEventListener('click', async function () {
     if (rec) return;
     try {
@@ -654,11 +729,12 @@
       rec.onstop = finishRec; rec.start();
       var ov = modal('<div class="rec__card"><div class="rec__dot"></div><p class="rec__t" id="rec-t">0:00</p><p class="rec__s">بتسجل… دوس خلص</p><button class="rec__stop" id="rec-stop">خلصت</button></div>');
       $('#rec-stop').onclick = function () { if (rec && rec.state !== 'inactive') rec.stop(); ov.remove(); };
+      startTr();
       tick = setInterval(function () { var el = $('#rec-t'); if (el) el.textContent = dur(Date.now() - startedAt); if (Date.now() - startedAt > 90000) { if (rec && rec.state !== 'inactive') rec.stop(); ov.remove(); } }, 250);
     } catch (e) { toast('مش قادرة أفتح المايك'); }
   });
   async function finishRec() {
-    clearInterval(tick);
+    clearInterval(tick); stopTr();
     var ms = Date.now() - startedAt;
     if (rec && rec.stream) rec.stream.getTracks().forEach(function (t) { t.stop(); });
     var blob = new Blob(chunks, { type: recMime || 'audio/webm' }); rec = null;
@@ -669,7 +745,7 @@
       var path = state.room + '/' + crypto.randomUUID() + '.' + ext;
       var up = await sb.storage.from('media').upload(path, blob, { contentType: recMime || 'audio/webm' });
       if (up.error) throw up.error;
-      await insert(base('voice', { media_path: path, media_mime: recMime, media_ms: ms }));
+      await insert(base('voice', { media_path: path, media_mime: recMime, media_ms: ms, body: (trText || '').slice(0, 300) }));
     } catch (e) { console.error(e); toast('الصوت مبعتش'); }
   }
 
@@ -1478,6 +1554,21 @@
       toast(r.data === 'ok' ? 'مقعدك اتقفل' : 'حصلت مشكلة');
     };
   };
+  setInterval(function () {
+    var a = localStorage.getItem('alarm'); if (!a) return;
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    if (a === hh && localStorage.getItem('alarm_done') !== hh + now.toDateString()) {
+      localStorage.setItem('alarm_done', hh + now.toDateString());
+      toast('المنبه!');
+      try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+      var vs = (state.msgs || []).filter(function (m) { return m.kind === 'voice' && m.media_path; });
+      if (vs.length) {
+        var pick = vs[Math.floor(Math.random() * vs.length)];
+        mediaUrl(pick.media_path).then(function (u) { if (u) new Audio(u).play().catch(function () {}); });
+      }
+    }
+  }, 20000);
   var searchBtn = document.getElementById('btn-search');
   if (searchBtn) searchBtn.onclick = function () {
     mountSearch();
