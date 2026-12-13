@@ -431,6 +431,16 @@
       longPress(st, function () { msgActions(m); });
       return st;
     }
+    if (m.kind === 'listen') {
+      var lc = document.createElement('div'); lc.className = 'bgift';
+      lc.innerHTML = '<div class="bgift__t">🎧 نسمع مع بعض</div><div class="bgift__n"></div>';
+      lc.querySelector('.bgift__n').textContent = 'أغنية مشتركة';
+      var lb = document.createElement('button');
+      lb.className = 'bgift__l'; lb.textContent = 'شغّلها مع بعض';
+      lb.onclick = function () { startShared(m.body); };
+      lc.appendChild(lb);
+      return lc;
+    }
     if (m.kind === 'gift') {
       var gf = document.createElement('div'); gf.className = 'bgift';
       gf.innerHTML = '<div class="bgift__t">🎵 هدية</div><div class="bgift__n"></div>';
@@ -605,6 +615,15 @@
     };
     body.appendChild(gift);
 
+    var lis = document.createElement('button');
+    lis.className = 'add'; lis.style.marginTop = '8px'; lis.textContent = 'نسمع مع بعض';
+    lis.onclick = async function () {
+      s.remove();
+      var u = await askText('حط لينك أغنية (mp3 أو m4a) — هتشتغل عندكوا انتو الاتنين', '');
+      if (!u || !/^https?:\/\//.test(u.trim())) return toast('لازم لينك');
+      await insert(base('listen', { body: u.trim() }));
+    };
+    body.appendChild(lis);
     var alarm = document.createElement('button');
     alarm.className = 'add'; alarm.style.marginTop = '8px'; alarm.textContent = 'منبه بصوتنا';
     alarm.onclick = async function () {
@@ -1554,6 +1573,29 @@
       toast(r.data === 'ok' ? 'مقعدك اتقفل' : 'حصلت مشكلة');
     };
   };
+  var shCh = null, shAudio = null;
+  function shChan() {
+    if (shCh) return shCh;
+    shCh = sb.channel('l-' + state.room, { config: { broadcast: { self: false } } });
+    shCh.on('broadcast', { event: 'play' }, function (p) {
+      var d = (p && p.payload) || {};
+      if (!d.url) return;
+      if (!shAudio) { shAudio = new Audio(); shAudio.preload = 'auto'; }
+      if (shAudio.src !== d.url) shAudio.src = d.url;
+      shAudio.currentTime = Math.max(0, (Date.now() - (d.at || Date.now())) / 1000);
+      shAudio.play().catch(function () {});
+      toast('بنتسمع مع بعض');
+    });
+    shCh.subscribe();
+    return shCh;
+  }
+  function startShared(url) {
+    if (!shAudio) { shAudio = new Audio(); shAudio.preload = 'auto'; }
+    shAudio.src = url; shAudio.currentTime = 0; shAudio.play().catch(function () {});
+    var ch = shChan();
+    setTimeout(function () { ch.send({ type: 'broadcast', event: 'play', payload: { url: url, at: Date.now() } }); }, 300);
+    toast('شغلتها — لو التاني فتحها هيمشي معاك');
+  }
   setInterval(function () {
     var a = localStorage.getItem('alarm'); if (!a) return;
     var now = new Date();
