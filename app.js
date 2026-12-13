@@ -436,6 +436,7 @@
     if (r.error) state.msgs = cachedMsgs();
     else { state.msgs = r.data || []; cacheMsgs(); }
     renderMsgs();
+    try { paintSuggestions(); } catch (e) {}
     warmUrls(state.msgs.map(function (m) { return m.media_path; }));
     scrollDown(false);
     paintReads();
