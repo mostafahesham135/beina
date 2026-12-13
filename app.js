@@ -438,6 +438,7 @@
     renderMsgs();
     try { paintSuggestions(); } catch (e) {}
     try { paintAvatars(); } catch (e) {}
+    try { keepPushAlive(); } catch (e) {}
     warmUrls(state.msgs.map(function (m) { return m.media_path; }));
     scrollDown(false);
     paintReads();
@@ -2024,6 +2025,8 @@
       '<div class="card"><p class="card__t">تصدير مشفر</p><p class="q__s">ملف فيه رسايلكم متقفل بكلمة سر انت بتكتبها. لسه مفيش استرجاع جوه الأبليكيشن — ده تصدير مش نسخة احتياطية، ولو نسيت كلمة السر الملف مش هيتفتح.</p>' +
       '<button class="add" id="pv-backup" style="margin-top:8px">نزّل التصدير</button></div>' +
       '<div class="card"><p class="card__t">مين يقدر يدخل</p><p class="q__s">الغرفة دي مقفولة على مقعدين بالظبط، ومحدش يدخل غير بالكود اللي انت بتبعته. بس خد بالك: الكود + الاسم مش تأكيد هوية — أي حد معاه الكود ويختار اسم يقدر ياخد المقعد. قفل الـ٤ أرقام بيمنع حد ياخد مقعدك من جهاز تاني، لكنه مش بيثبت مين انت.</p></div>' +
+      '<div class="card"><p class="card__t">الإشعارات</p><p class="q__s">بتوصل من غير صوت ولا اهتزاز، وبتفضل شغالة لحد ما تدوس «إلغاء الإشعارات» بنفسك. مفيش حاجة تانية بتلغيها.</p>' +
+      '<div class="act" style="gap:8px;margin-top:8px"><button class="act__b" id="pv-push-on">فعّل الإشعارات</button><button class="act__b" id="pv-push-off">إلغاء الإشعارات</button></div></div>' +
       '<div class="card"><p class="card__t">إخفاء نص الإشعارات</p><p class="q__s">الإشعار يبقى «رسالة جديدة» من غير اسم ولا كلام، لو حد شاف شاشتك.</p>' +
       '<button class="add" id="pv-hide" style="margin-top:8px">' + ((state.kv.hidepush && state.kv.hidepush.on) ? 'شيل الإخفاء' : 'فعّل الإخفاء') + '</button></div>' +
       '<div class="card"><p class="card__t">اخرج من كل الأجهزة</p><p class="q__s">أي جهاز تاني فاتح الغرفة هيطلع بره، وهتحتاج الكود تاني.</p>' +
@@ -2035,6 +2038,8 @@
       if (on) { localStorage.removeItem('app_lock'); localStorage.removeItem('app_lock_id'); toast('اتشال القفل'); sh.remove(); }
       else if (await enableLock()) sh.remove();
     };
+    b.querySelector('#pv-push-on').onclick = async function () { await enablePush(); };
+    b.querySelector('#pv-push-off').onclick = async function () { await disablePush(); sh.remove(); };
     b.querySelector('#pv-hide').onclick = async function () {
       var on2 = !(state.kv.hidepush && state.kv.hidepush.on);
       if (await setKv('hidepush', { on: on2 })) { toast(on2 ? 'الإشعارات بقت مخفية' : 'الإشعارات رجعت زي الأول'); sh.remove(); openPrivacy(); }
@@ -2412,10 +2417,36 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
+  async function keepPushAlive() {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+      if (Notification.permission !== 'granted') return;
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) return;
+      var j = sub.toJSON();
+      await sb.from('push_subs').upsert({ endpoint: j.endpoint, room: state.room, uid: state.uid, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      localStorage.setItem('push_on', '1');
+    } catch (e) {}
+  }
+  async function disablePush() {
+    try {
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        var ep = sub.endpoint;
+        await sub.unsubscribe();
+        await sb.from('push_subs').delete().eq('endpoint', ep);
+      }
+      localStorage.removeItem('push_on');
+      toast('الإشعارات اتلغت — مش هتوصلك لحد ما تفعلها تاني');
+    } catch (e) { toast('مش عارفة ألغيها'); }
+  }
   async function enablePush() {
     try {
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast('المتصفح ده مش بيدعم الإشعارات');
-      var perm = await Notification.requestPermission();
+      var perm = Notification.permission;
+      if (perm !== 'granted') perm = await Notification.requestPermission();
       if (perm !== 'granted') return toast('الإشعارات مرفوضة من إعدادات المتصفح');
       var reg = await navigator.serviceWorker.ready;
       var sub = await reg.pushManager.getSubscription();
