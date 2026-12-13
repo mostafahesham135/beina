@@ -445,7 +445,7 @@
       var qe = document.createElement('div'); qe.className = 'bgift'; qe.dataset.id = m.id;
       try { var Q = JSON.parse(m.body || '{}'); } catch (e) { var Q = {}; }
       var qt = document.createElement('div'); qt.className = 'bgift__t';
-      qt.textContent = Q.t === 'who' ? '🤔 مين قال الجملة' : '💭 مين أكتر';
+      qt.textContent = Q.title || '💭 مين أكتر';
       qe.appendChild(qt);
       var qb = document.createElement('div'); qb.className = 'bgift__n'; qb.textContent = Q.q || '';
       qe.appendChild(qb);
@@ -730,7 +730,7 @@
       var QS2 = ['مين أكتر واحد بيضحك؟', 'مين بيصبر أكتر؟', 'مين بيصحى بدري؟', 'مين بيحب الأكل أكتر؟', 'مين بيزعل أسرع؟', 'مين بيفتكر التفاصيل؟', 'مين بيقول «بحبك» أكتر؟', 'مين بيغلط في العنوان؟'];
       var nm = (state.partner && state.partner.name) || 'التاني';
       var me = (state.me && state.me.name) || 'أنا';
-      var q = { t: 'who', q: QS2[Math.floor(Math.random() * QS2.length)], names: [me, nm], a: null, b: null };
+      var q = { t: 'who', title: '💭 مين أكتر', q: QS2[Math.floor(Math.random() * QS2.length)], names: [me, nm], a: null, b: null };
       await insert(base('quiz', { body: JSON.stringify(q) }));
     };
     body.appendChild(q1);
@@ -745,7 +745,7 @@
       var nm = (state.partner && state.partner.name) || 'التاني';
       var me = (state.me && state.me.name) || 'أنا';
       var answer = (pick.sender === state.uid) ? me : (pick.sender_name || nm);
-      var q = { t: 'who', q: '«' + pick.body + '»', names: [me, nm], answer: answer, a: null, b: null };
+      var q = { t: 'who', title: '🤔 مين قال الجملة', q: '«' + pick.body + '»', names: [me, nm], answer: answer, a: null, b: null };
       await insert(base('quiz', { body: JSON.stringify(q) }));
     };
     body.appendChild(q2);
