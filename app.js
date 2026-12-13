@@ -145,18 +145,22 @@
       state.adminToken = t; localStorage.setItem('adm_token', t); openAdmin();
     };
   }
-  function chooseRole() {
+  async function chooseRole() {
     var h = gateHost();
+    h.innerHTML = '<p class="gate__note" style="margin:0 0 12px">لحظة…</p>';
+    var names = [];
+    try { var nr = await sb.rpc('code_names', { p_code: gateCode }); names = (nr.data || []).filter(Boolean); } catch (e) {}
+    var a = names[0] || 'الراجل', b = names[1] || 'الست';
     h.innerHTML =
-      '<p class="gate__note" style="margin:0 0 12px">انت مين فيهم؟</p>' +
-      '<div class="role"><button class="role__b" data-r="him">أنا الراجل</button>' +
-      '<button class="role__b" data-r="her">أنا الست</button></div>' +
+      '<p class="gate__note" style="margin:0 0 12px">انت ' + esc(b) + ' ولا ' + esc(a) + '؟</p>' +
+      '<div class="role"><button class="role__b" data-r="him">' + esc(a) + '</button>' +
+      '<button class="role__b" data-r="her">' + esc(b) + '</button></div>' +
       '<div class="gate__msg" id="g-msg"></div>' +
       '<button class="gate__link" id="g-back">رجوع</button>';
     document.getElementById('g-back').onclick = function () { showGate(); };
-    $$('.role__b', h).forEach(function (b) {
-      b.onclick = async function () {
-        var role = b.dataset.r;
+    $$('.role__b', h).forEach(function (btn) {
+      btn.onclick = async function () {
+        var role = btn.dataset.r;
         $$('.role__b', h).forEach(function (x) { x.disabled = true; });
         var msg = document.getElementById('g-msg');
         msg.textContent = 'بندخّلك…';
@@ -1146,6 +1150,8 @@
   }
   function showInstall(mode) {
     if (localStorage.getItem('inst_off') === '1' || document.getElementById('inst') || isStandalone()) return;
+    var appEl = document.getElementById('app');
+    if (!appEl || appEl.hidden) return;
     var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     var bar = document.createElement('div');
     bar.id = 'inst'; bar.className = 'inst';
