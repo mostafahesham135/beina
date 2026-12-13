@@ -1193,6 +1193,8 @@
       toast('الإشعارات اتفعلت ♥');
     } catch (e) { console.error(e); toast('مش قادرة أفعّل الإشعارات'); }
   }
+  var bellEl = document.getElementById('btn-bell');
+  if (bellEl) bellEl.onclick = function () { if (state.room) enablePush(); else toast('ادخل الأول'); };
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function (ev) {
       if (ev.data && ev.data.type === 'beina-push') {
