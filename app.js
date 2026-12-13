@@ -441,6 +441,41 @@
       lc.appendChild(lb);
       return lc;
     }
+    if (m.kind === 'quiz') {
+      var qe = document.createElement('div'); qe.className = 'bgift'; qe.dataset.id = m.id;
+      try { var Q = JSON.parse(m.body || '{}'); } catch (e) { var Q = {}; }
+      var qt = document.createElement('div'); qt.className = 'bgift__t';
+      qt.textContent = Q.t === 'who' ? '🤔 مين قال الجملة' : '💭 مين أكتر';
+      qe.appendChild(qt);
+      var qb = document.createElement('div'); qb.className = 'bgift__n'; qb.textContent = Q.q || '';
+      qe.appendChild(qb);
+      var mineQ = m.sender === state.uid;
+      var myK = mineQ ? 'a' : 'b', oK = mineQ ? 'b' : 'a';
+      var names = Q.names || [];
+      var saveQ = async function (nq) {
+        var r = await sb.from('messages').update({ body: JSON.stringify(nq) }).eq('id', m.id);
+        if (r.error) return toast('مش عارفة أحفظ');
+        m.body = JSON.stringify(nq);
+        var elq = document.querySelector('[data-id="' + m.id + '"]'); if (elq) elq.replaceWith(bubble(m));
+      };
+      if (!Q[myK]) {
+        var rowq = document.createElement('div'); rowq.className = 'act'; rowq.style.marginTop = '8px';
+        names.forEach(function (nm) {
+          var bq = document.createElement('button'); bq.className = 'act__b'; bq.textContent = nm;
+          bq.onclick = function () { var nq = Object.assign({}, Q); nq[myK] = nm; saveQ(nq); };
+          rowq.appendChild(bq);
+        });
+        qe.appendChild(rowq);
+      } else if (!Q[oK]) {
+        qb.textContent = (Q.q || '') + ' — اخترت ' + Q[myK] + '، مستنيين التاني';
+      } else {
+        var same = Q[myK] === Q[oK];
+        qb.textContent = (Q.q || '') + ' — ' + (Q.t === 'who'
+          ? (same ? 'انتو الاتنين صح: ' + Q.answer : 'انت ' + Q[myK] + ' والتاني ' + Q[oK] + ' · الصح: ' + Q.answer)
+          : (same ? 'انتو الاتنين اخترتوا ' + Q[myK] : 'انت ' + Q[myK] + ' والتاني ' + Q[oK]));
+      }
+      return qe;
+    }
     if (m.kind === 'game') {
       var ge = document.createElement('div'); ge.className = 'bgift'; ge.dataset.id = m.id;
       try { var G = JSON.parse(m.body || '{}'); } catch (e) { var G = {}; }
@@ -688,6 +723,33 @@
       await insert(base('game', { body: JSON.stringify(g) }));
     };
     body.appendChild(gb2);
+    var q1 = document.createElement('button');
+    q1.className = 'add'; q1.style.marginTop = '8px'; q1.textContent = 'مين أكتر؟';
+    q1.onclick = async function () {
+      s.remove();
+      var QS2 = ['مين أكتر واحد بيضحك؟', 'مين بيصبر أكتر؟', 'مين بيصحى بدري؟', 'مين بيحب الأكل أكتر؟', 'مين بيزعل أسرع؟', 'مين بيفتكر التفاصيل؟', 'مين بيقول «بحبك» أكتر؟', 'مين بيغلط في العنوان؟'];
+      var nm = (state.partner && state.partner.name) || 'التاني';
+      var me = (state.me && state.me.name) || 'أنا';
+      var q = { t: 'who', q: QS2[Math.floor(Math.random() * QS2.length)], names: [me, nm], a: null, b: null };
+      await insert(base('quiz', { body: JSON.stringify(q) }));
+    };
+    body.appendChild(q1);
+
+    var q2 = document.createElement('button');
+    q2.className = 'add'; q2.style.marginTop = '8px'; q2.textContent = 'مين قال الجملة؟';
+    q2.onclick = async function () {
+      s.remove();
+      var txt = state.msgs.filter(function (x) { return x.kind === 'text' && x.body && x.body.length > 6 && x.body.length < 90; });
+      if (!txt.length) return toast('محتاجين رسايل الأول');
+      var pick = txt[Math.floor(Math.random() * txt.length)];
+      var nm = (state.partner && state.partner.name) || 'التاني';
+      var me = (state.me && state.me.name) || 'أنا';
+      var answer = (pick.sender === state.uid) ? me : (pick.sender_name || nm);
+      var q = { t: 'who', q: '«' + pick.body + '»', names: [me, nm], answer: answer, a: null, b: null };
+      await insert(base('quiz', { body: JSON.stringify(q) }));
+    };
+    body.appendChild(q2);
+
     var lis = document.createElement('button');
     lis.className = 'add'; lis.style.marginTop = '8px'; lis.textContent = 'نسمع مع بعض';
     lis.onclick = async function () {
