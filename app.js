@@ -171,6 +171,11 @@
             if (an.error) { msg.textContent = 'مش قادرة أدخّلك، جرّب تاني'; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
           }
           var r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick });
+          if (r.data === 'taken') {
+            var take = confirm('المقعد ده مشغول — تاخده؟');
+            if (!take) { msg.textContent = ''; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
+            r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick, p_force: true });
+          }
           var map = { bad: 'الكود مش صح', revoked: 'الكود ده اتقفل', full: 'المكان ده كامل', bad_pick: 'اختار من الاسمين', taken: 'الاسم ده اتاخد — انت التاني', no_auth: 'جرّب تاني' };
           if (r.data !== 'ok' && r.data !== 'already') {
             msg.textContent = map[r.data] || 'حصلت مشكلة';
