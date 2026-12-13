@@ -1754,6 +1754,102 @@
   }
   function daysSince(d) { return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000)); }
   function occasionList() { try { return JSON.parse(localStorage.getItem('occ') || '[]'); } catch (e) { return []; } }
+
+  /* ================= الخصوصية ================= */
+  function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+  function unb64(str) { var bin = atob(str); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  async function deriveKey(pass, salt) {
+    var enc = new TextEncoder();
+    var base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function encryptedBackup() {
+    var pass = await askText('كلمة سر الملف (مش هتتخزن في أي مكان — من غيرها الملف مش هيتفتح)', '');
+    if (!pass || pass.length < 6) return toast('كلمة السر ٦ حروف على الأقل');
+    toast('بجهز النسخة…');
+    var msgs = state.msgs.map(function (m) { return { kind: m.kind, body: m.body, sender_name: m.sender_name, created_at: m.created_at, media_path: m.media_path, album: m.album, expires_at: m.expires_at }; });
+    var payload = JSON.stringify({ v: 1, room: state.room, exported_at: new Date().toISOString(), story: state.story || null, messages: msgs });
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var key = await deriveKey(pass, salt);
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(payload));
+    var out = JSON.stringify({ f: 'beina-backup', v: 1, salt: b64(salt), iv: b64(iv), data: b64(ct) });
+    var blob = new Blob([out], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'beina-backup-' + new Date().toISOString().slice(0, 10) + '.beina';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('اتنزلت — من غير كلمة السر مش هتتفتح');
+  }
+  function lockEnabled() { return localStorage.getItem('app_lock') === '1'; }
+  async function enableLock() {
+    if (!window.PublicKeyCredential) return toast('الجهاز ده مش بيدعم البصمة في المتصفح');
+    try {
+      var cred = await navigator.credentials.create({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: 'بينا' },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'beina-user', displayName: 'بينا' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+        timeout: 60000
+      } });
+      localStorage.setItem('app_lock', '1');
+      localStorage.setItem('app_lock_id', b64(cred.rawId));
+      toast('القفل اتفعّل على الجهاز ده');
+      return true;
+    } catch (e) { toast('مش عارفة أفعّل البصمة'); return false; }
+  }
+  async function requireUnlock() {
+    if (!lockEnabled()) return true;
+    try {
+      var id = unb64(localStorage.getItem('app_lock_id') || '');
+      await navigator.credentials.get({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: id.length ? [{ type: 'public-key', id: id }] : [],
+        userVerification: 'required', timeout: 60000
+      } });
+      return true;
+    } catch (e) { return false; }
+  }
+  function lockScreen() {
+    var l = document.createElement('div');
+    l.className = 'lockscr';
+    l.innerHTML = '<div style="text-align:center"><div style="font-size:44px">🔒</div><p style="font-family:var(--disp);font-size:20px;color:var(--rose2);margin:8px 0 14px">بينا مقفول</p><button class="add" id="lk-open">افتح بالبصمة</button></div>';
+    document.body.appendChild(l);
+    document.getElementById('lk-open').onclick = async function () {
+      if (await requireUnlock()) { l.remove(); start(); }
+    };
+  }
+  async function openPrivacy() {
+    var sh = document.createElement('div'); sh.className = 'sheet';
+    sh.innerHTML = '<div class="sheet__top"><div class="sheet__t">الخصوصية</div><button class="sheet__x">×</button></div><div class="sheet__body" id="pv"></div>';
+    document.body.appendChild(sh);
+    sh.querySelector('.sheet__x').onclick = function () { sh.remove(); };
+    var b = sh.querySelector('#pv');
+    var on = lockEnabled();
+    b.innerHTML =
+      '<div class="card"><p class="card__t">قفل ببصمة أو وش</p><p class="q__s">يقفل التطبيق على الجهاز ده لوحده. لو حد مسك الموبايل مش هيفتح غير ببصمتك.</p>' +
+      '<button class="add" id="pv-lock" style="margin-top:8px">' + (on ? 'شيل القفل' : 'فعّل القفل') + '</button></div>' +
+      '<div class="card"><p class="card__t">قفل سريع</p><p class="q__s">لما تسيب التطبيق دقيقة، يتقفل لوحده (محتاج القفل فوق متفعل).</p></div>' +
+      '<div class="card"><p class="card__t">نسخة احتياطية مشفرة</p><p class="q__s">ملف فيه رسايلكم وذكرياتكم، متقفل بكلمة سر انت بتكتبها. من غيرها مفيش حد يفتحه.</p>' +
+      '<button class="add" id="pv-backup" style="margin-top:8px">نزّل النسخة</button></div>' +
+      '<div class="card"><p class="card__t">مين يقدر يدخل</p><p class="q__s">الغرفة دي مقفولة على مقعدين بالظبط، ومحدش يدخل غير بالكود اللي انت بتبعته.</p></div>' +
+      '<div class="card"><p class="card__t">امسح كل حاجة</p><p class="q__s">بيمسح الرسايل والصور والحكاية من الغرفة نهائي. مش بيتمسح حاجة من على جهازك.</p>' +
+      '<button class="add" id="pv-wipe" style="margin-top:8px;background:#fbe3e6">امسح كل حاجة</button></div>';
+    b.querySelector('#pv-lock').onclick = async function () {
+      if (on) { localStorage.removeItem('app_lock'); localStorage.removeItem('app_lock_id'); toast('اتشال القفل'); sh.remove(); }
+      else if (await enableLock()) sh.remove();
+    };
+    b.querySelector('#pv-backup').onclick = function () { encryptedBackup(); };
+    b.querySelector('#pv-wipe').onclick = async function () {
+      var t = await askText('اكتب «امسح» عشان تتأكد', '');
+      if ((t || '').trim() !== 'امسح') return toast('ممسحتش حاجة');
+      sh.remove();
+      var r = await sb.rpc('wipe_room');
+      if (r.error) return toast('مش عارفة أمسح');
+      state.msgs = []; renderMsgs(); toast('اتمسح كله');
+    };
+  }
   function memoryGame() {
     var icons = ['💗', '🌹', '🌙', '☕', '🎶', '🍫', '🐣', '✨'];
     var deck = icons.concat(icons).sort(function () { return Math.random() - 0.5; });
@@ -1962,6 +2058,8 @@
       toast('الإشعارات اتفعلت ♥');
     } catch (e) { console.error(e); toast('مش قادرة أفعّل الإشعارات'); }
   }
+  var titleEl = document.querySelector('#scr-chat .top__title');
+  if (titleEl) { titleEl.style.cursor = 'pointer'; titleEl.onclick = function () { openPrivacy(); }; }
   var lockBtn = document.getElementById('btn-lock');
   if (lockBtn) lockBtn.onclick = async function () {
     var st = await sb.rpc('my_pin_state');
@@ -2006,6 +2104,13 @@
     setTimeout(function () { ch.send({ type: 'broadcast', event: 'play', payload: { url: url, at: Date.now() } }); }, 300);
     toast('شغلتها — لو التاني فتحها هيمشي معاك');
   }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') localStorage.setItem('hidden_at', String(Date.now()));
+    else if (lockEnabled()) {
+      var h = parseInt(localStorage.getItem('hidden_at') || '0', 10);
+      if (h && Date.now() - h > 60000) lockScreen();
+    }
+  });
   setInterval(function () {
     var a = localStorage.getItem('alarm'); if (!a) return;
     var now = new Date();
