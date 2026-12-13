@@ -190,6 +190,42 @@ input,textarea{font:inherit;color:inherit}
 .lightbox img{max-width:100%;max-height:100%;border-radius:10px}
 .toast{position:fixed;inset-inline:0;bottom:calc(96px + var(--safe-b));display:flex;justify-content:center;pointer-events:none;z-index:30}
 .toast span{background:rgba(46,38,34,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:99px;animation:pop .25s}
+
+/* ---- v2 ---- */
+.b{position:relative}
+.b__q{font-size:11.5px;color:var(--ink2);border-inline-start:2px solid var(--rose3);padding:2px 8px;margin-bottom:6px;line-height:1.7;max-width:210px;opacity:.9;white-space:pre-wrap;overflow:hidden}
+.b__rc{position:absolute;bottom:-9px;inset-inline-end:6px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:0 6px;font-size:12px;line-height:1.6;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.b__pend{font-size:10px;margin-inline-start:4px;opacity:.7}
+.tick{display:inline-block;margin-inline-start:5px;opacity:.6;font-style:normal}
+.tick::after{content:'\2713';font-size:10px}
+.tick--one{opacity:.45}
+.tick--on{opacity:1;color:#2f9e6e}
+.tick--on::after{content:'\2713\2713'}
+.rbar{display:none;align-items:center;gap:8px;padding:8px 14px;background:#fbf0f2;border-top:1px solid var(--line)}
+.rbar__t{flex:1;display:flex;flex-direction:column;font-size:11.5px;color:var(--ink2);line-height:1.6;overflow:hidden;min-width:0}
+.rbar__t b{color:var(--rose2);font-size:12px}
+.rbar__t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbar__x{width:30px;height:30px;border-radius:50%;background:#f5e7ea;color:var(--rose2);flex:none;font-size:16px}
+.act{display:flex;gap:10px;justify-content:center;margin:4px 0 14px}
+.act__b{flex:1;background:#f7e9ee;color:var(--rose2);border-radius:14px;padding:12px;font-weight:600;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:14px 16px 0;box-shadow:var(--shadow)}
+.card__t{font-family:var(--disp);font-size:18px;color:var(--rose2);margin:0 0 4px}
+.card__s{font-size:12px;color:var(--ink2);line-height:1.9;margin:8px 0 0}
+.card__q{font-size:15px;color:var(--ink);line-height:1.9;margin:4px 0 10px}
+.card__mine{font-size:13.5px;color:var(--ink);line-height:1.9;margin:8px 0 0;background:#fbf0f2;border-radius:12px;padding:10px 12px}
+.card input[type=date],.card textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:16px;background:#fffdfa;outline:none}
+.card textarea{min-height:80px;resize:vertical;line-height:1.8}
+.days{display:flex;flex-direction:column;align-items:center;gap:2px;padding:24px 16px 0}
+.days__n{font-family:var(--disp);font-size:46px;color:var(--rose2);line-height:1}
+.days__l{font-size:12.5px;color:var(--ink2);letter-spacing:.1em}
+.mem{flex:1;overflow-y:auto;padding:14px 16px calc(30px + env(safe-area-inset-bottom))}
+.mem__t{font-size:12px;color:var(--gold);letter-spacing:.08em;margin:18px 2px 8px}
+.mem__head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid__c{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#f2e4da;display:grid;place-items:center}
+.grid__c img,.grid__c video{width:100%;height:100%;object-fit:cover;display:block}
+.grid__play{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:18px;background:rgba(0,0,0,.22)}
+.grid__voice{font-size:22px}
 @media (min-width:720px){ .msgs,.story{max-width:560px;margin:0 auto;width:100%} .composer,.top{max-width:560px;margin:0 auto;width:100%} }
 </style>
 </head>
@@ -247,6 +283,13 @@ input,textarea{font:inherit;color:inherit}
     <div class="story" id="story"></div>
   </main>
 
+  <main class="screen" id="scr-mem" hidden>
+    <header class="top">
+      <div class="top__title">ذكرياتنا</div>
+    </header>
+    <div class="mem" id="mem"></div>
+  </main>
+
   <nav class="tabs">
     <button id="tab-chat" class="on">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
@@ -255,6 +298,10 @@ input,textarea{font:inherit;color:inherit}
     <button id="tab-story">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.7-9.4-9A5.3 5.3 0 0 1 12 6.3 5.3 5.3 0 0 1 21.4 12c-1.9 4.3-9.4 9-9.4 9z"/></svg>
       حكايتنا
+    </button>
+    <button id="tab-mem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.4"/><path d="M4 17l4.5-4 3.5 3 3-2.5L20 17"/></svg>
+      ذكرياتنا
     </button>
   </nav>
 </div>
