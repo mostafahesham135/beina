@@ -2338,8 +2338,11 @@
         if (await setKv('songs', { list: arr3 })) renderUs();
       };
     });
-    $('#us-avatar').onclick = function () {
-      var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+    $('#us-avatar').onclick = function () { var fi = document.getElementById('file-avatar'); if (fi) fi.click(); };
+    (function () {
+      var f = document.getElementById('file-avatar');
+      if (!f || f.dataset.wired === '1') return;
+      f.dataset.wired = '1';
       f.onchange = async function () {
         var file = f.files && f.files[0]; if (!file) return;
         toast('بنرفع…');
@@ -2357,8 +2360,7 @@
           if (await setKv('avatars', { map: map })) { renderUs(); paintAvatars(); toast('اتغيرت'); }
         } catch (e) { console.error(e); toast('مش عارفة أرفعها'); }
       };
-      f.click();
-    };
+    })();
     $('#us-smart').onclick = function () { openSmart(); };
     $('#us-remind').onclick = async function () { var v = await askText('حاجة عايز تقولها', ''); if (!v || !v.trim()) return; var l = ((state.kv.remind && state.kv.remind.list) || []).concat([v.trim().slice(0, 90)]); if (await setKv('remind', { list: l })) renderUs(); };
     $('#us-wish').onclick = async function () { var v = await askText('أمنية', ''); if (!v || !v.trim()) return; var l = ((state.kv.wish && state.kv.wish.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('wish', { list: l })) renderUs(); };
