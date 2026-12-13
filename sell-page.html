@@ -1,0 +1,118 @@
+<!-- لينك: <a href="sell-page.html">شرح للعميل</a> — أو window.open('sell-page.html') — صفحة مستقلة تمامًا، مش بتقرا أي بيانات ومش محتاجة تسجيل دخول -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>بينا — مكان ليكو انتو الاتنين</title>
+<meta name="theme-color" content="#fdf7f1" />
+<meta name="description" content="مكان خاص على النت ليكو انتو الاتنين: رسايل وصور وصوت، ومقعدين بس." />
+<meta name="robots" content="noindex" />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+:root{--cream:#fdf7f1;--card:#fffdfa;--rose:#b3566a;--rose2:#8d3d4e;--rose3:#d98b9c;--gold:#c9a35a;--ink:#2e2622;--ink2:#7d6b63;--line:#eadfd6;
+--disp:"Amiri","Times New Roman",serif;--text:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;--sh:0 8px 26px rgba(140,80,90,.10)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.9;
+background-image:radial-gradient(circle at 12% 6%,#fdeee6 0,transparent 40%),radial-gradient(circle at 88% 94%,#fbeae7 0,transparent 38%);background-attachment:fixed}
+.wrap{max-width:540px;margin:0 auto;padding:24px 18px 44px}
+.hero{text-align:center;padding:10px 0 4px}
+.hero h1{font-family:var(--disp);font-size:56px;color:var(--rose2);margin:0;letter-spacing:.01em;line-height:1.2}
+.hero .lead{font-size:17px;color:var(--ink);margin:8px auto 0;max-width:360px;font-weight:500}
+.hero .small{font-size:14px;color:var(--ink2);margin:8px auto 0;max-width:340px}
+.bubbles{display:flex;flex-direction:column;gap:7px;max-width:300px;margin:22px auto 6px}
+.b{font-size:13.5px;padding:9px 13px;border-radius:16px;box-shadow:var(--sh);max-width:88%}
+.b1{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:5px}
+.b2{background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;align-self:flex-end;border-bottom-right-radius:5px}
+.b3{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:5px}
+.b .t{display:block;font-size:10.5px;opacity:.65;margin-top:2px}
+.cta{display:block;text-align:center;text-decoration:none;margin:20px auto 0;padding:16px;border-radius:16px;max-width:360px;
+background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;font-size:17px;font-weight:600;box-shadow:0 12px 26px rgba(141,61,78,.26)}
+.cta:active{transform:scale(.995)}
+.cta-note{font-size:12.5px;color:var(--ink2);text-align:center;margin:9px 0 0}
+h2{font-family:var(--disp);font-size:24px;color:var(--rose2);margin:32px 0 12px;font-weight:700}
+.rule{width:54px;height:2px;background:var(--gold);opacity:.55;margin:26px auto 0;border-radius:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px 16px;box-shadow:var(--sh);margin-bottom:11px;display:flex;gap:12px;align-items:flex-start}
+.card .ic{font-size:21px;line-height:1.5;flex:0 0 auto}
+.card b{display:block;font-size:15.5px;margin-bottom:2px}
+.card span{font-size:14.5px;color:var(--ink2);line-height:1.85}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:0 44px 0 0;margin-bottom:14px;font-size:15px}
+.steps li::before{content:counter(s);position:absolute;right:0;top:3px;width:28px;height:28px;border-radius:50%;
+background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;display:grid;place-items:center;font-size:13.5px;font-weight:600}
+.steps li b{color:var(--rose2)}
+.honest{background:#fdf3ee;border:1px dashed var(--rose3);border-radius:16px;padding:14px 16px;font-size:14px;color:var(--ink2);line-height:1.95}
+.honest b{color:var(--ink)}
+.faq{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq details:last-child{border-bottom:0}
+.faq summary{list-style:none;cursor:pointer;padding:14px 16px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--rose);font-size:19px;line-height:1}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:0;padding:0 16px 15px;font-size:14.5px;color:var(--ink2)}
+.foot{text-align:center;margin-top:34px;font-family:var(--disp);color:var(--rose3);font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>بينا</h1>
+    <p class="lead">مكان صغير على النت، ليكو انتو الاتنين بس.</p>
+    <p class="small">مش جروب، ومش صفحة على السوشيال ميديا. أوضة مقفولة بمقعدين، وخلاص.</p>
+
+    <div class="bubbles">
+      <div class="b b1">صباح الخير 🤍<span class="t">٩:١٢ ص · اتقرت</span></div>
+      <div class="b b2">صباح النور، وحشتيني<span class="t">٩:١٣ ص</span></div>
+      <div class="b b3">🎙 رسالة صوتية · ٠:١٤</div>
+    </div>
+
+    <a class="cta" href="./">اطلب كودك من هنا</a>
+    <p class="cta-note">مفيش تحميل من المتجر، ومفيش حساب فيسبوك.</p>
+  </div>
+
+  <div class="rule"></div>
+
+  <h2>إيه اللي هتلاقيه جوه</h2>
+  <div class="card"><span class="ic">💬</span><div><b>رسايل بتوصل في نفس اللحظة</b><span>زي أي شات بتعرفه: علامة إن الطرف التاني شاف وقرا، و«بيكتب دلوقتي».</span></div></div>
+  <div class="card"><span class="ic">📷</span><div><b>صور وفويس وفيديو</b><span>تبعت صورة وتكتب عليها، تسجل صوتك، وتبعت فيديو قصير — وكله بيفضل في مكانكو.</span></div></div>
+  <div class="card"><span class="ic">💌</span><div><b>رسايل حلوة بتيجي لوحدها</b><span>٣ رسايل حب في اليوم، بتوصلکو من غير ما حد يكتبها، عشان مفيش يوم يعدّي من غير كلمة حلوة.</span></div></div>
+  <div class="card"><span class="ic">🎲</span><div><b>ذكريات وألعاب</b><span>عدّاد للأيام اللي مع بعض، أماكن روحتوها، أسئلة بينکو، وذكريات محفوظة بالتاريخ.</span></div></div>
+  <div class="card"><span class="ic">📱</span><div><b>بيتثبت على الموبايل زي أي أبليكيشن</b><span>بتفتحه من المتصفح وتعمله اختصار على الشاشة الرئيسية، وبيشتغل على آيفون وأندرويد.</span></div></div>
+
+  <h2>ليه مكان لوحده؟</h2>
+  <div class="card"><span class="ic">🔒</span><div><b>مقعدين بس</b><span>انت واللي معاك. مفيش أعضاء تانيين، ومفيش حد يبعتلك طلب صداقة أو يبص على كلامکو.</span></div></div>
+  <div class="card"><span class="ic">🔑</span><div><b>الدخول بالكود</b><span>الكود بيجي من صاحب الأبليكيشن. اللي معاهوش كود مش بيدخل، حتى لو عرف اللينك.</span></div></div>
+  <div class="card"><span class="ic">💾</span><div><b>كلامکو بتاعکو</b><span>تقدر تنزّل نسخة من كل حاجة على جهازك، محمية بكلمة سر انت اللي بتختارها.</span></div></div>
+
+  <h2>بيشتغل إزاي؟</h2>
+  <ol class="steps">
+    <li><b>تطلب كودك</b> — بيوصلك من صاحب الأبليكيشن، ومعاه مدته.</li>
+    <li><b>تبعته للي معاك</b> — من واتساب أو أي حاجة، وهو يدخل بيه من موبايله.</li>
+    <li><b>تثبتوه على الشاشة</b> — كل واحد من موبايله، وخلاص بقى عندكو مكان.</li>
+  </ol>
+
+  <h2>بصراحة، إيه اللي مش فيه</h2>
+  <div class="honest">
+    <b>مش بديل عن واتساب</b> — ده مكان ليكو انتو الاتنين، مش عشان تكلم أصحابك أو تبعت لحد تاني.<br>
+    <b>محتاج نت</b> — الرسايل بتوصل على طول، بس لو النت قطع بتستنى لحد ما يرجع.<br>
+    <b>الإشعارات على الموبايل</b> — بتوصلك إشعارات عادية من المتصفح، مش صوت مكالمة.
+  </div>
+
+  <h2>أسئلة بتتكرر</h2>
+  <div class="faq">
+    <details><summary>أنا على آيفون وهي على أندرويد؟</summary><p>عادي. الاتنين بيفتحوا من المتصفح وبيتثبتوا على الشاشة بنفس الشكل.</p></details>
+    <details><summary>حد تاني يقدر يشوف الكلام؟</summary><p>لأ. المكان مقفول على مقعدين، والدخول بالكود بس. صاحب الأبليكيشن مش بيقرا رسايلکو.</p></details>
+    <details><summary>لو مسحت الأبليكيشن من الشاشة؟</summary><p>الرسايل مش بتتمسح. بترجع تدخل بالكود تاني وتلاقي كل حاجة مكانها. ولو عايز تسيب نسخة عندك، نزّل النسخة المحفوظة بكلمة سر.</p></details>
+    <details><summary>بياخد مساحة من الموبايل؟</summary><p>لأ، مفيش تحميل. صفحة بتفتحها وبتثبتها.</p></details>
+    <details><summary>الكود بيدوم قد إيه؟</summary><p>بيوصلك بمدة محددة — ٧ أيام تجربة أو ٣٠ يوم حسب اللي هيتقالك. لو المدة خلصت، الدخول بيتقفل وبيتجدد بكود جديد.</p></details>
+  </div>
+
+  <a class="cta" href="./">عايز كود؟ اطلبه من هنا</a>
+  <p class="cta-note">الكود والسعر والمدة بيجوا من صاحب الأبليكيشن.</p>
+
+  <div class="foot">بينا 🤍 مكان صغير لشخصين</div>
+</div>
+</body>
+</html>
