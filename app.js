@@ -427,7 +427,7 @@
       }
       toast('مبعتتش، جرّب تاني'); console.error(r.error); return null;
     }
-    addMsg(r.data); return r.data;
+    addMsg(r.data); notifyPartner(r.data.id); return r.data;
   }
   async function flushOutbox() {
     var q = JSON.parse(localStorage.getItem('outbox') || '[]');
@@ -564,7 +564,7 @@
       p.push('</div></section>');
     }
     if (S.dateLabel) p.push('<p class="foot">' + esc(S.dateLabel) + (S.date ? ' · ' + esc(new Date(S.date).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })) : '') + '</p>');
-    p.push('<div style="text-align:center;padding:6px 20px 26px"><button class="add" id="edit-story">تعديل حكايتنا</button> <button class="add" id="show-code">كودنا</button>' + (state.adminToken ? ' <button class="add" id="open-admin">لوحة الأكواد</button>' : '') + '</div>');
+    p.push('<div style="text-align:center;padding:6px 20px 26px"><button class="add" id="edit-story">تعديل حكايتنا</button> <button class="add" id="show-code">كودنا</button> <button class="add" id="push-on">فعّل الإشعارات</button>' + (state.adminToken ? ' <button class="add" id="open-admin">لوحة الأكواد</button>' : '') + '</div>');
     el.innerHTML = p.join('');
     mountExtras(el);
 
@@ -572,6 +572,7 @@
     $$('.hero__photo img, .mid__photo img, .firstmeet__frame img, .final__photo img', el).forEach(function (im) { im.addEventListener('click', function () { if (im.src) lightbox(im.src); }); });
     var ed = $('#edit-story'); if (ed) ed.onclick = function () { openBuilder('edit'); };
     var oa = $('#open-admin'); if (oa) oa.onclick = openAdmin;
+    var po = $('#push-on'); if (po) po.onclick = enablePush;
     var sc = $('#show-code');
     if (sc) sc.onclick = async function () {
       var r = await sb.rpc('my_code');
@@ -1166,6 +1167,49 @@
     });
     var a = document.getElementById('strip-all');
     if (a) a.onclick = function () { switchTab('mem'); };
+  }
+
+  /* ================= PUSH ================= */
+  var VPUB = 'BJlTF1qGGOGT0xxL4xbD8JXbXC33zBXtJcruuOJ68e79HqGCJ0KiqXskNkNd-PP6sANP7-wiN9KXDuKn89lLWmw';
+  function urlB64ToU8(base64) {
+    var pad = '='.repeat((4 - base64.length % 4) % 4);
+    var b = (base64 + pad).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(b), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function enablePush() {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast('المتصفح ده مش بيدعم الإشعارات');
+      var perm = await Notification.requestPermission();
+      if (perm !== 'granted') return toast('الإشعارات مرفوضة من إعدادات المتصفح');
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToU8(VPUB) });
+      var j = sub.toJSON();
+      var r = await sb.from('push_subs').upsert({ endpoint: j.endpoint, room: state.room, uid: state.uid, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      if (r.error) { console.error(r.error); return toast('مش عارفة أحفظ الإشعارات'); }
+      localStorage.setItem('push_on', '1');
+      toast('الإشعارات اتفعلت ♥');
+    } catch (e) { console.error(e); toast('مش قادرة أفعّل الإشعارات'); }
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      if (ev.data && ev.data.type === 'beina-push') {
+        window.__pushes = (window.__pushes || 0) + 1;
+        window.__lastPush = ev.data.data;
+      }
+    });
+  }
+  function notifyPartner(messageId) {
+    if (!messageId) return;
+    try {
+      fetch(URL_ + '/functions/v1/push-send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', apikey: KEY_ },
+        body: JSON.stringify({ message_id: messageId })
+      }).catch(function () {});
+    } catch (e) {}
   }
   /* ================= INSTALL (PWA) ================= */
   var deferredPrompt = null;
