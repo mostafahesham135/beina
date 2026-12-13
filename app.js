@@ -1778,7 +1778,7 @@
   async function setKv(key, value) {
     state.kv[key] = value;
     var r = await sb.from('room_kv').upsert({ room: state.room, key: key, value: value, updated_at: new Date().toISOString() }, { onConflict: 'room,key' });
-    if (r.error) { toast('مش عارفة أحفظ'); return false; }
+    if (r.error) { console.error('kv', key, r.error); toast('مش عارفة أحفظ: ' + (r.error.message || r.error.code || '')); return false; }
     return true;
   }
   function daysSince(d) { return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000)); }
