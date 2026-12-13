@@ -1755,6 +1755,55 @@
   function daysSince(d) { return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000)); }
   function occasionList() { try { return JSON.parse(localStorage.getItem('occ') || '[]'); } catch (e) { return []; } }
 
+
+  /* ================= الشكل ================= */
+  var THEMES = {
+    rose: { '--cream': '#fdf7f1', '--cream2': '#f7ece1', '--card': '#fffdfa', '--rose': '#b3566a', '--rose2': '#8d3d4e', '--rose3': '#d98b9c', '--ink': '#2e2622', '--ink2': '#7d6b63', '--line': '#eadfd6' },
+    night: { '--cream': '#191315', '--cream2': '#221a1d', '--card': '#241c1f', '--rose': '#d98b9c', '--rose2': '#f0b6c3', '--rose3': '#b3566a', '--ink': '#f6ece8', '--ink2': '#bda9a2', '--line': '#3a2d31' },
+    sea: { '--cream': '#f2f7f8', '--cream2': '#e4eef0', '--card': '#fbfefe', '--rose': '#3d7d86', '--rose2': '#2b5c63', '--rose3': '#7fb0b6', '--ink': '#1e2c2e', '--ink2': '#5f7376', '--line': '#d6e4e6' },
+    sand: { '--cream': '#fbf5ea', '--cream2': '#f3e8d4', '--card': '#fffdf7', '--rose': '#a9762f', '--rose2': '#7d5520', '--rose3': '#d3a86a', '--ink': '#2e2622', '--ink2': '#7d6b63', '--line': '#e8dcc4' }
+  };
+  var FONTS = { amiri: '"Amiri","Times New Roman",serif', cairo: '"Cairo","Segoe UI",sans-serif', plex: '"IBM Plex Sans Arabic",system-ui,sans-serif' };
+  function applyLook() {
+    var t = localStorage.getItem('look_theme') || 'rose';
+    var th = THEMES[t] || THEMES.rose;
+    Object.keys(th).forEach(function (k) { document.documentElement.style.setProperty(k, th[k]); });
+    var f = localStorage.getItem('look_font') || 'amiri';
+    document.documentElement.style.setProperty('--disp', FONTS[f] || FONTS.amiri);
+    var sz = localStorage.getItem('look_size') || '1';
+    document.documentElement.style.setProperty('--scale', sz);
+    document.body.style.zoom = sz === '1' ? '' : sz;
+  }
+  function openLook() {
+    var sh = document.createElement('div'); sh.className = 'sheet';
+    sh.innerHTML = '<div class="sheet__top"><div class="sheet__t">الشكل</div><button class="sheet__x">×</button></div><div class="sheet__body" id="lk"></div>';
+    document.body.appendChild(sh);
+    sh.querySelector('.sheet__x').onclick = function () { sh.remove(); };
+    var b = sh.querySelector('#lk');
+    function paint() {
+      var t = localStorage.getItem('look_theme') || 'rose';
+      var f = localStorage.getItem('look_font') || 'amiri';
+      var sz = localStorage.getItem('look_size') || '1';
+      b.innerHTML =
+        '<div class="card"><p class="card__t">الألوان</p><div class="act" style="flex-wrap:wrap;gap:8px">' +
+        [['rose', 'وردي'], ['night', 'ليلي'], ['sea', 'بحر'], ['sand', 'رملي']].map(function (x) {
+          return '<button class="act__b" data-th="' + x[0] + '" style="' + (t === x[0] ? 'background:#f5e7ea;' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>' +
+        '<div class="card"><p class="card__t">الخط</p><div class="act" style="flex-wrap:wrap;gap:8px">' +
+        [['amiri', 'أميري'], ['cairo', 'القاهرة'], ['plex', 'بلكس']].map(function (x) {
+          return '<button class="act__b" data-fn="' + x[0] + '" style="' + (f === x[0] ? 'background:#f5e7ea;' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>' +
+        '<div class="card"><p class="card__t">حجم الخط</p><div class="act" style="gap:8px">' +
+        [['0.92', 'أصغر'], ['1', 'عادي'], ['1.12', 'أكبر']].map(function (x) {
+          return '<button class="act__b" data-sz="' + x[0] + '" style="' + (sz === x[0] ? 'background:#f5e7ea;' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>';
+      Array.prototype.forEach.call(b.querySelectorAll('[data-th]'), function (x) { x.onclick = function () { localStorage.setItem('look_theme', x.dataset.th); applyLook(); paint(); }; });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-fn]'), function (x) { x.onclick = function () { localStorage.setItem('look_font', x.dataset.fn); applyLook(); paint(); }; });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-sz]'), function (x) { x.onclick = function () { localStorage.setItem('look_size', x.dataset.sz); applyLook(); paint(); }; });
+    }
+    paint();
+  }
+  applyLook();
   /* ================= الخصوصية ================= */
   function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
   function unb64(str) { var bin = atob(str); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
@@ -1834,12 +1883,14 @@
       '<div class="card"><p class="card__t">نسخة احتياطية مشفرة</p><p class="q__s">ملف فيه رسايلكم وذكرياتكم، متقفل بكلمة سر انت بتكتبها. من غيرها مفيش حد يفتحه.</p>' +
       '<button class="add" id="pv-backup" style="margin-top:8px">نزّل النسخة</button></div>' +
       '<div class="card"><p class="card__t">مين يقدر يدخل</p><p class="q__s">الغرفة دي مقفولة على مقعدين بالظبط، ومحدش يدخل غير بالكود اللي انت بتبعته.</p></div>' +
+      '<div class="card"><p class="card__t">الشكل</p><p class="q__s">ألوان، خط، وحجم الخط.</p><button class="add" id="pv-look" style="margin-top:8px">افتح الشكل</button></div>' +
       '<div class="card"><p class="card__t">امسح كل حاجة</p><p class="q__s">بيمسح الرسايل والصور والحكاية من الغرفة نهائي. مش بيتمسح حاجة من على جهازك.</p>' +
       '<button class="add" id="pv-wipe" style="margin-top:8px;background:#fbe3e6">امسح كل حاجة</button></div>';
     b.querySelector('#pv-lock').onclick = async function () {
       if (on) { localStorage.removeItem('app_lock'); localStorage.removeItem('app_lock_id'); toast('اتشال القفل'); sh.remove(); }
       else if (await enableLock()) sh.remove();
     };
+    b.querySelector('#pv-look').onclick = function () { sh.remove(); openLook(); };
     b.querySelector('#pv-backup').onclick = function () { encryptedBackup(); };
     b.querySelector('#pv-wipe').onclick = async function () {
       var t = await askText('اكتب «امسح» عشان تتأكد', '');
