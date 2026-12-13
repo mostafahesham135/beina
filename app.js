@@ -11,7 +11,7 @@
   var nf = new Intl.NumberFormat('ar-EG', { useGrouping: false });
   var HEART = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.4-9A5.3 5.3 0 0 1 12 6.3 5.3 5.3 0 0 1 21.4 12c-1.9 4.3-9.4 9-9.4 9z"/></svg>';
 
-  var state = { uid: null, room: null, me: null, partner: null, story: null, msgs: [], urls: {}, opened: {}, isAdmin: false, session: null };
+  var state = { uid: null, room: null, me: null, partner: null, story: null, msgs: [], urls: {}, opened: {}, isAdmin: false, session: null, kv: {} };
 
   /* ---------- tiny ui ---------- */
   function toast(t) { var h = document.createElement('div'); h.className = 'toast'; h.innerHTML = '<span></span>'; h.firstChild.textContent = t; document.body.appendChild(h); setTimeout(function () { h.remove(); }, 2200); }
@@ -365,6 +365,7 @@
     paintTop();
     var st = await sb.from('story').select('data').eq('room', state.room).maybeSingle();
     state.story = (st.data && st.data.data) || null;
+    try { var kvr = await sb.from('room_kv').select('key,value').eq('room', state.room); (kvr.data || []).forEach(function (r) { state.kv[r.key] = r.value; }); } catch (e) {}
     if (!state.story || !hasStory(state.story)) { openBuilder('wizard'); }
     renderStory();
     await loadMsgs();
@@ -451,7 +452,7 @@
       qe.appendChild(qb);
       var mineQ = m.sender === state.uid;
       var myK = mineQ ? 'a' : 'b', oK = mineQ ? 'b' : 'a';
-      var names = Q.names || [];
+      var names = Q.opts || Q.names || [];
       var saveQ = async function (nq) {
         var r = await sb.from('messages').update({ body: JSON.stringify(nq) }).eq('id', m.id);
         if (r.error) return toast('مش عارفة أحفظ');
@@ -470,9 +471,11 @@
         qb.textContent = (Q.q || '') + ' — اخترت ' + Q[myK] + '، مستنيين التاني';
       } else {
         var same = Q[myK] === Q[oK];
-        qb.textContent = (Q.q || '') + ' — ' + (Q.t === 'who'
+        qb.textContent = (Q.q || '') + ' — ' + (Q.t === 'tf'
+          ? ('انت قلت ' + Q[myK] + ' والتاني ' + Q[oK] + ' · الصح: ' + Q.answer)
+          : (Q.t === 'who'
           ? (same ? 'انتو الاتنين صح: ' + Q.answer : 'انت ' + Q[myK] + ' والتاني ' + Q[oK] + ' · الصح: ' + Q.answer)
-          : (same ? 'انتو الاتنين اخترتوا ' + Q[myK] : 'انت ' + Q[myK] + ' والتاني ' + Q[oK]));
+          : (same ? 'انتو الاتنين اخترتوا ' + Q[myK] : 'انت ' + Q[myK] + ' والتاني ' + Q[oK])));
       }
       return qe;
     }
@@ -734,6 +737,24 @@
       await insert(base('quiz', { body: JSON.stringify(q) }));
     };
     body.appendChild(q1);
+
+    var q3 = document.createElement('button');
+    q3.className = 'add'; q3.style.marginTop = '8px'; q3.textContent = 'صح ولا غلط';
+    q3.onclick = async function () {
+      s.remove();
+      var texts = state.msgs.filter(function (x) { return x.kind === 'text' && x.body; });
+      if (!texts.length) return toast('محتاجين رسايل الأول');
+      var me = (state.me && state.me.name) || 'أنا';
+      var nm = (state.partner && state.partner.name) || 'التاني';
+      var longest = texts.reduce(function (a, b) { return (b.body.length > a.body.length ? b : a); }, texts[0]);
+      var owner = (longest.sender === state.uid) ? me : (longest.sender_name || nm);
+      var claim = 'أطول رسالة بينكوا كتبها ' + owner;
+      var answer = 'صح';
+      if (Math.random() < 0.5) { var other = (owner === me) ? nm : me; claim = 'أطول رسالة بينكوا كتبها ' + other; answer = 'غلط'; }
+      var q = { t: 'tf', title: '✅ صح ولا غلط', q: claim, opts: ['صح', 'غلط'], answer: answer, a: null, b: null };
+      await insert(base('quiz', { body: JSON.stringify(q) }));
+    };
+    body.appendChild(q3);
 
     var q2 = document.createElement('button');
     q2.className = 'add'; q2.style.marginTop = '8px'; q2.textContent = 'مين قال الجملة؟';
@@ -1649,6 +1670,12 @@
   /* ================= بينا (romance panel) ================= */
   var IDEAS = ['فاجئها بحاجة صغيرة النهارده: رسالة صوتية من غير مناسبة', 'اطلبوا أكل من حتة جديدة وكلوا على الأرض', 'خدها مشي بالليل وسيب الموبايل في البيت', 'اكتبولكم ٣ حاجات بتحبوها في بعض', 'اعملها فطار في السرير', 'بصوا لصور قديمة مع بعض ١٠ دقايق', 'ابعتلها أغنية بتفكرك بيها', 'قولها حاجة واحدة كنت خايف تقولها'];
   var SORRY = ['أنا آسف لو زعّلتك، مكانك في قلبي ما اتغيرش.', 'مش عايز نزعل من بعض، تعال نتكلم بهدوء.', 'انتي أهم من أي خلاف، خلاص؟'];
+  async function setKv(key, value) {
+    state.kv[key] = value;
+    var r = await sb.from('room_kv').upsert({ room: state.room, key: key, value: value, updated_at: new Date().toISOString() }, { onConflict: 'room,key' });
+    if (r.error) { toast('مش عارفة أحفظ'); return false; }
+    return true;
+  }
   function daysSince(d) { return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000)); }
   function occasionList() { try { return JSON.parse(localStorage.getItem('occ') || '[]'); } catch (e) { return []; } }
   function renderUs() {
@@ -1657,11 +1684,11 @@
     var together = first ? daysSince(first) : 0;
     var lastAt = state.msgs.length ? state.msgs[state.msgs.length - 1].created_at : null;
     var quiet = lastAt ? daysSince(lastAt) : 0;
-    var cd = null; try { cd = JSON.parse(localStorage.getItem('cd') || 'null'); } catch (e) {}
+    var cd = state.kv.cd || null;
     var week = state.msgs.filter(function (m) { return m.created_at && (Date.now() - new Date(m.created_at).getTime()) < 7 * 86400000; });
     var wkMsgs = week.filter(function (m) { return m.kind === 'text'; }).length;
     var wkMedia = week.filter(function (m) { return m.kind === 'photo' || m.kind === 'video' || m.kind === 'voice'; }).length;
-    var occ = occasionList();
+    var occ = (state.kv.occ && state.kv.occ.list) || [];
 
     var h = '';
     h += '<div class="card"><p class="card__t">بقالنا مع بعض</p><p class="card__q">' + nf.format(together) + ' يوم</p>' +
@@ -1693,6 +1720,26 @@
       }).join('') : '<p class="q__s">لسه مفيش مناسبة مسجلة</p>') +
       '<button class="add" id="us-occ" style="margin-top:8px">ضيف مناسبة</button></div>';
 
+    var soon = occ.map(function (o) {
+      var dd = Math.ceil((new Date(o.date + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+      if (dd < 0) dd += 365;
+      return { n: o.name, d: dd };
+    }).filter(function (o) { return o.d === 0 || o.d === 1 || o.d === 7; });
+    if (soon.length) h += '<div class="card"><p class="card__t">فاضل شوية</p>' + soon.map(function (o) {
+      return '<p class="q__s">' + esc(o.n) + ' — ' + (o.d === 0 ? 'النهارده!' : 'فاضل ' + nf.format(o.d) + ' يوم') + '</p>';
+    }).join('') + '</div>';
+
+    var pts = { a: 0, b: 0 };
+    state.msgs.forEach(function (mm) { if ((mm.kind === 'game' || mm.kind === 'quiz') && mm.sender) { pts[mm.sender === state.uid ? 'a' : 'b']++; } });
+    h += '<div class="card"><p class="card__t">نقاط اللعب</p><p class="q__s">انت ' + nf.format(pts.a) + ' · ' + esc((state.partner && state.partner.name) || 'التاني') + ' ' + nf.format(pts.b) + '</p></div>';
+
+    var plan = (state.kv.plan && state.kv.plan.text) || '';
+    h += '<div class="card"><p class="card__t">خطتنا الأسبوع</p><p class="q__s" id="us-plan-t">' + (plan ? esc(plan) : 'لسه مفيش خطة') + '</p>' +
+      '<button class="add" id="us-plan" style="margin-top:8px">' + (plan ? 'غيّر الخطة' : 'اكتب الخطة') + '</button></div>';
+
+    h += '<div class="card"><p class="card__t">فيديو من صوركم</p><p class="q__s">عرض سريع لكل صوركم مع بعض</p>' +
+      '<button class="add" id="us-slides" style="margin-top:8px">شغّل العرض</button></div>';
+
     h += '<div class="card"><p class="card__t">تقرير الأسبوع</p><p class="q__s">' +
       nf.format(wkMsgs) + ' رسالة و ' + nf.format(wkMedia) + ' صورة وصوت الأسبوع ده</p></div>';
     box.innerHTML = h;
@@ -1702,8 +1749,7 @@
       if (nm === null || !nm.trim()) return;
       var dt = await askText('التاريخ زي 2027-02-14', cd ? cd.date : '');
       if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt.trim())) return toast('التاريخ مش صح');
-      localStorage.setItem('cd', JSON.stringify({ name: nm.trim(), date: dt.trim() }));
-      renderUs();
+      if (await setKv('cd', { name: nm.trim(), date: dt.trim() })) renderUs();
     };
     $('#us-love').onclick = async function () { await insert(base('text', { body: 'بحبك ♥' })); toast('وصلتلها'); };
     $('#us-idea-send').onclick = async function () { await insert(base('text', { body: $('#us-idea').textContent })); toast('بعتت الفكرة'); };
@@ -1721,8 +1767,24 @@
       if (!nm || !nm.trim()) return;
       var dt = await askText('التاريخ زي 2027-05-11', '');
       if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt.trim())) return toast('التاريخ مش صح');
-      var arr = occasionList(); arr.push({ name: nm.trim(), date: dt.trim() });
-      localStorage.setItem('occ', JSON.stringify(arr)); renderUs();
+      var arr = ((state.kv.occ && state.kv.occ.list) || []).slice(); arr.push({ name: nm.trim(), date: dt.trim() });
+      if (await setKv('occ', { list: arr })) renderUs();
+    };
+    $('#us-plan').onclick = async function () {
+      var v = await askText('خطتنا الأسبوع (مثلاً: جمعة سينما، سبت عند مامتها)', (state.kv.plan && state.kv.plan.text) || '');
+      if (v === null) return;
+      if (await setKv('plan', { text: v.trim().slice(0, 300) })) renderUs();
+    };
+    $('#us-slides').onclick = function () {
+      var items = mediaList().filter(function (x) { return x.k === 'photo'; });
+      if (!items.length) return toast('لسه مفيش صور');
+      var i = 0;
+      var m2 = modal('<div class="modal__card" style="padding:10px;background:#000;max-width:420px"><img id="ss-img" style="width:100%;max-height:70vh;object-fit:contain;border-radius:12px" /><div class="act" style="margin-top:8px"><button class="act__b" id="ss-next">اللي بعده</button><button class="act__b" id="ss-x">قفل</button></div></div>');
+      var im = m2.querySelector('#ss-img');
+      function show() { mediaUrl(items[i].p).then(function (u) { if (u) im.src = u; }); }
+      show();
+      m2.querySelector('#ss-next').onclick = function () { i = (i + 1) % items.length; show(); };
+      m2.querySelector('#ss-x').onclick = function () { m2.remove(); };
     };
   }
   function mountSearch() {
