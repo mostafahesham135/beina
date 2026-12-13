@@ -1,5 +1,5 @@
-var CACHE = 'beina-v7';
-var SHELL = ['./', 'index.html', 'app.js?v=7', 'manifest.webmanifest'];
+var CACHE = 'beina-v8';
+var SHELL = ['./', 'index.html', 'app.js?v=8', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
@@ -34,4 +34,24 @@ self.addEventListener('fetch', function (e) {
       }).catch(function () { return caches.match('index.html'); });
     })
   );
+});
+
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data.json(); } catch (err) {}
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    cs.forEach(function (c) { c.postMessage({ type: 'beina-push', data: d }); });
+  }));
+  e.waitUntil(self.registration.showNotification(d.title || 'بينا', {
+    body: d.body || 'رسالة جديدة',
+    dir: 'rtl', lang: 'ar', tag: 'beina-' + (d.id || Date.now()),
+    data: d, vibrate: [80, 40, 80]
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    for (var i = 0; i < cs.length; i++) { if (cs[i].url.indexOf('/beina/') >= 0) return cs[i].focus(); }
+    return clients.openWindow('./');
+  }));
 });
