@@ -442,7 +442,7 @@
       return lc;
     }
     if (m.kind === 'game') {
-      var ge = document.createElement('div'); ge.className = 'bgift';
+      var ge = document.createElement('div'); ge.className = 'bgift'; ge.dataset.id = m.id;
       try { var G = JSON.parse(m.body || '{}'); } catch (e) { var G = {}; }
       var title = document.createElement('div'); title.className = 'bgift__t';
       title.textContent = G.g === 'num' ? '🎯 خمن الرقم' : '✊✋✌️ حجر ورقة مقص';
@@ -454,7 +454,7 @@
         var r = await sb.from('messages').update({ body: JSON.stringify(ng) }).eq('id', m.id);
         if (r.error) return toast('مش عارفة أحفظ اللعبة');
         m.body = JSON.stringify(ng);
-        var el2 = document.querySelector('.b[data-id="' + m.id + '"]'); if (el2) el2.replaceWith(bubble(m));
+        var el2 = document.querySelector('[data-id="' + m.id + '"]'); if (el2) el2.replaceWith(bubble(m));
       };
       if (G.g === 'rps') {
         var myKey = mine2 ? 'a' : 'b', oKey = mine2 ? 'b' : 'a';
