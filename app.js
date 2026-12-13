@@ -387,6 +387,14 @@
   }
   function playIcon() { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>'; }
   function bubble(m) {
+    if (m.kind === 'sticker') {
+      var st = document.createElement('div');
+      st.className = 'bst';
+      st.dataset.id = m.id;
+      st.textContent = m.body || '💗';
+      longPress(st, function () { msgActions(m); });
+      return st;
+    }
     if (m.kind === 'note') {
       var ne = document.createElement('div');
       ne.className = 'bnote';
@@ -498,6 +506,30 @@
     $('#input').value = ''; $('#input').style.height = 'auto'; $('#btn-send').disabled = true;
     await insert(base('text', { body: v }));
     setReply(null);
+  });
+  var STICKERS = ['💗','😍','🥰','😘','🤍','💞','🌹','🌙','🫶','😂','🥺','😴','🍫','☕','🐣','💌','✨','🫂','😻','🌷','🎶','🧿'];
+  $('#btn-sticker').addEventListener('click', function () {
+    var s = document.createElement('div'); s.className = 'sheet';
+    s.innerHTML = '<div class="sheet__top"><div class="sheet__t">ستيكرات</div><button class="sheet__x">×</button></div><div class="sheet__body" id="stk-body"></div>';
+    document.body.appendChild(s);
+    s.querySelector('.sheet__x').onclick = function () { s.remove(); };
+    var body = s.querySelector('#stk-body');
+    var grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:8px';
+    STICKERS.forEach(function (em) {
+      var b = document.createElement('button');
+      b.textContent = em; b.style.cssText = 'font-size:34px;line-height:1;padding:10px 0;border-radius:16px;background:#fffaf5;border:1px solid var(--line)';
+      b.onclick = async function () {
+        s.remove();
+        await insert(base('sticker', { body: em }));
+      };
+      grid.appendChild(b);
+    });
+    body.appendChild(grid);
+    var note = document.createElement('p');
+    note.className = 'q__s'; note.style.marginTop = '14px';
+    note.textContent = 'دوس على الستيكر وهيبعت على طول.';
+    body.appendChild(note);
   });
   $('#btn-photo').addEventListener('click', function () { $('#file-photo').click(); });
   $('#file-photo').addEventListener('change', async function () {
