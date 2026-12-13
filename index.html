@@ -98,6 +98,8 @@ input,textarea{font:inherit;color:inherit}
 .empty{align-self:center;text-align:center;color:var(--ink2);font-size:13px;line-height:2;padding:40px 24px}
 .empty b{display:block;font-family:var(--disp);font-size:20px;color:var(--rose2);margin-bottom:6px;font-weight:400}
 
+.sugg{display:flex;gap:8px;padding:0 14px 6px;overflow-x:auto;max-width:560px;margin:0 auto;width:100%}
+.sugg__b{white-space:nowrap;background:#fffaf5;border:1px solid var(--line);border-radius:16px;padding:8px 12px;font-size:13px;color:var(--ink)}
 .composer{display:flex;align-items:flex-end;gap:8px;padding:10px 12px calc(10px + var(--safe-b));
   background:rgba(253,247,241,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
 .composer__box{flex:1;display:flex;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:6px 8px 6px 6px;box-shadow:var(--shadow)}
@@ -305,6 +307,7 @@ input,textarea{font:inherit;color:inherit}
     </header>
     <div class="strip" id="strip" style="display:none"></div>
     <div class="msgs" id="msgs"></div>
+    <div class="sugg" id="sugg"></div>
     <div class="composer">
       <button class="cbtn" id="btn-sticker" aria-label="ستيكر">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 1 9 9 9 9 0 0 1-9 9 9 9 0 0 1-9-9 9 9 0 0 1 9-9z"/><path d="M9 14s1.2 1.6 3 1.6S15 14 15 14"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg>
@@ -365,6 +368,6 @@ input,textarea{font:inherit;color:inherit}
 
 <div id="modal-host"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
