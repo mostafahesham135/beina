@@ -1510,6 +1510,86 @@
   }
 
 
+
+  /* ================= بينا (romance panel) ================= */
+  var IDEAS = ['فاجئها بحاجة صغيرة النهارده: رسالة صوتية من غير مناسبة', 'اطلبوا أكل من حتة جديدة وكلوا على الأرض', 'خدها مشي بالليل وسيب الموبايل في البيت', 'اكتبولكم ٣ حاجات بتحبوها في بعض', 'اعملها فطار في السرير', 'بصوا لصور قديمة مع بعض ١٠ دقايق', 'ابعتلها أغنية بتفكرك بيها', 'قولها حاجة واحدة كنت خايف تقولها'];
+  var SORRY = ['أنا آسف لو زعّلتك، مكانك في قلبي ما اتغيرش.', 'مش عايز نزعل من بعض، تعال نتكلم بهدوء.', 'انتي أهم من أي خلاف، خلاص؟'];
+  function daysSince(d) { return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000)); }
+  function occasionList() { try { return JSON.parse(localStorage.getItem('occ') || '[]'); } catch (e) { return []; } }
+  function renderUs() {
+    var box = $('#us'); if (!box) return;
+    var first = state.msgs.length ? state.msgs[0].created_at : null;
+    var together = first ? daysSince(first) : 0;
+    var lastAt = state.msgs.length ? state.msgs[state.msgs.length - 1].created_at : null;
+    var quiet = lastAt ? daysSince(lastAt) : 0;
+    var cd = null; try { cd = JSON.parse(localStorage.getItem('cd') || 'null'); } catch (e) {}
+    var week = state.msgs.filter(function (m) { return m.created_at && (Date.now() - new Date(m.created_at).getTime()) < 7 * 86400000; });
+    var wkMsgs = week.filter(function (m) { return m.kind === 'text'; }).length;
+    var wkMedia = week.filter(function (m) { return m.kind === 'photo' || m.kind === 'video' || m.kind === 'voice'; }).length;
+    var occ = occasionList();
+
+    var h = '';
+    h += '<div class="card"><p class="card__t">بقالنا مع بعض</p><p class="card__q">' + nf.format(together) + ' يوم</p>' +
+      '<p class="q__s">' + (quiet === 0 ? 'واتكلمتوا النهارده ♥' : 'بقالكوا ' + nf.format(quiet) + ' يوم من غير كلام — ابعتلها حاجة') + '</p></div>';
+
+    h += '<div class="card"><p class="card__t">عدّاد الفرح</p>' +
+      (cd ? '<p class="card__q">فاضل ' + nf.format(Math.max(0, Math.ceil((new Date(cd.date).getTime() - Date.now()) / 86400000))) + ' يوم</p><p class="q__s">' + esc(cd.name) + '</p>' : '<p class="q__s">حدد يوم فرحكم وأنا أعدّلك</p>') +
+      '<button class="add" id="us-cd" style="margin-top:8px">' + (cd ? 'غيّر العدّاد' : 'ظبط العدّاد') + '</button></div>';
+
+    h += '<div class="card"><p class="card__t">قولها بحبك</p><p class="q__s">بضغطة واحدة توصلها</p>' +
+      '<button class="add" id="us-love" style="margin-top:8px">♥ بحبك</button></div>';
+
+    h += '<div class="card"><p class="card__t">مفاجأة النهارده</p><p class="q__s" id="us-idea">' + esc(IDEAS[Math.floor(Math.random() * IDEAS.length)]) + '</p>' +
+      '<div class="act" style="margin-top:8px"><button class="act__b" id="us-idea-send">ابعتها</button><button class="act__b" id="us-idea-new">واحدة تانية</button></div></div>';
+
+    h += '<div class="card"><p class="card__t">خد قرار</p><p class="q__s">اكتب حاجتين وأنا أختار بالقرعة</p>' +
+      '<input id="us-a" placeholder="الأولى" style="width:100%;margin:8px 0;padding:10px;border-radius:12px;border:1px solid var(--line)" />' +
+      '<input id="us-b" placeholder="التانية" style="width:100%;margin-bottom:8px;padding:10px;border-radius:12px;border:1px solid var(--line)" />' +
+      '<button class="add" id="us-pick">اختار</button><p class="q__s" id="us-picked" style="margin-top:8px"></p></div>';
+
+    h += '<div class="card"><p class="card__t">انتي زعلانة؟</p><p class="q__s" id="us-sorry">' + esc(SORRY[Math.floor(Math.random() * SORRY.length)]) + '</p>' +
+      '<div class="act" style="margin-top:8px"><button class="act__b" id="us-sorry-send">ابعتها</button><button class="act__b" id="us-sorry-new">كلام تاني</button></div></div>';
+
+    h += '<div class="card"><p class="card__t">مناسباتكم</p>' +
+      (occ.length ? occ.map(function (o, i) {
+        var dd = Math.ceil((new Date(o.date + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+        if (dd < 0) dd += 365;
+        return '<div class="lbx__cm">' + esc(o.name) + ' — ' + (dd === 0 ? 'النهارده!' : 'فاضل ' + nf.format(dd) + ' يوم') + '</div>';
+      }).join('') : '<p class="q__s">لسه مفيش مناسبة مسجلة</p>') +
+      '<button class="add" id="us-occ" style="margin-top:8px">ضيف مناسبة</button></div>';
+
+    h += '<div class="card"><p class="card__t">تقرير الأسبوع</p><p class="q__s">' +
+      nf.format(wkMsgs) + ' رسالة و ' + nf.format(wkMedia) + ' صورة وصوت الأسبوع ده</p></div>';
+    box.innerHTML = h;
+
+    $('#us-cd').onclick = async function () {
+      var nm = await askText('اسم المناسبة (فرحنا، عيد جوازنا…)', cd ? cd.name : '');
+      if (nm === null || !nm.trim()) return;
+      var dt = await askText('التاريخ زي 2027-02-14', cd ? cd.date : '');
+      if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt.trim())) return toast('التاريخ مش صح');
+      localStorage.setItem('cd', JSON.stringify({ name: nm.trim(), date: dt.trim() }));
+      renderUs();
+    };
+    $('#us-love').onclick = async function () { await insert(base('text', { body: 'بحبك ♥' })); toast('وصلتلها'); };
+    $('#us-idea-send').onclick = async function () { await insert(base('text', { body: $('#us-idea').textContent })); toast('بعتت الفكرة'); };
+    $('#us-idea-new').onclick = function () { $('#us-idea').textContent = IDEAS[Math.floor(Math.random() * IDEAS.length)]; };
+    $('#us-pick').onclick = function () {
+      var a = ($('#us-a').value || '').trim(), b = ($('#us-b').value || '').trim();
+      if (!a || !b) return toast('اكتب الاتنين');
+      var pick = Math.random() < 0.5 ? a : b;
+      $('#us-picked').textContent = 'القرعة وقعت على: ' + pick;
+    };
+    $('#us-sorry-send').onclick = async function () { await insert(base('text', { body: $('#us-sorry').textContent })); toast('بعتتها'); };
+    $('#us-sorry-new').onclick = function () { $('#us-sorry').textContent = SORRY[Math.floor(Math.random() * SORRY.length)]; };
+    $('#us-occ').onclick = async function () {
+      var nm = await askText('اسم المناسبة (عيد ميلادها، ذكرى أول كلام)', '');
+      if (!nm || !nm.trim()) return;
+      var dt = await askText('التاريخ زي 2027-05-11', '');
+      if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt.trim())) return toast('التاريخ مش صح');
+      var arr = occasionList(); arr.push({ name: nm.trim(), date: dt.trim() });
+      localStorage.setItem('occ', JSON.stringify(arr)); renderUs();
+    };
+  }
   function mountSearch() {
     if (document.getElementById('searchbar')) return;
     var top = document.querySelector('#scr-chat .top');
@@ -1675,10 +1755,14 @@
     };
   }
   /* ================= TABS ================= */
+  $('#tab-us').onclick = function () { switchTab('us'); };
   $('#tab-chat').onclick = function () { switchTab('chat'); };
   $('#tab-story').onclick = function () { switchTab('story'); };
   $('#tab-mem').onclick = function () { switchTab('mem'); };
   function switchTab(which) {
+    $('#scr-us').hidden = which !== 'us';
+    $('#tab-us').classList.toggle('on', which === 'us');
+    if (which === 'us') renderUs();
     $('#scr-chat').hidden = which !== 'chat';
     $('#scr-story').hidden = which !== 'story';
     $('#scr-mem').hidden = which !== 'mem';
