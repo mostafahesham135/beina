@@ -441,6 +441,69 @@
       lc.appendChild(lb);
       return lc;
     }
+    if (m.kind === 'game') {
+      var ge = document.createElement('div'); ge.className = 'bgift';
+      try { var G = JSON.parse(m.body || '{}'); } catch (e) { var G = {}; }
+      var title = document.createElement('div'); title.className = 'bgift__t';
+      title.textContent = G.g === 'num' ? '🎯 خمن الرقم' : '✊✋✌️ حجر ورقة مقص';
+      ge.appendChild(title);
+      var bodyEl = document.createElement('div'); bodyEl.className = 'bgift__n';
+      ge.appendChild(bodyEl);
+      var mine2 = m.sender === state.uid;
+      var save = async function (ng) {
+        var r = await sb.from('messages').update({ body: JSON.stringify(ng) }).eq('id', m.id);
+        if (r.error) return toast('مش عارفة أحفظ اللعبة');
+        m.body = JSON.stringify(ng);
+        var el2 = document.querySelector('.b[data-id="' + m.id + '"]'); if (el2) el2.replaceWith(bubble(m));
+      };
+      if (G.g === 'rps') {
+        var myKey = mine2 ? 'a' : 'b', oKey = mine2 ? 'b' : 'a';
+        var emo = { rock: '✊', paper: '✋', scis: '✌️' };
+        if (!G[myKey]) {
+          bodyEl.textContent = 'اختار بسرعة — التاني مش هيشوف غير لما تختاروا انتو الاتنين';
+          var row = document.createElement('div'); row.className = 'act'; row.style.marginTop = '8px';
+          ['rock', 'paper', 'scis'].forEach(function (c) {
+            var b = document.createElement('button'); b.className = 'act__b'; b.textContent = emo[c];
+            b.onclick = function () { var ng = Object.assign({}, G); ng[myKey] = c; save(ng); };
+            row.appendChild(b);
+          });
+          ge.appendChild(row);
+        } else if (!G[oKey]) {
+          bodyEl.textContent = 'اخترت ' + emo[G[myKey]] + ' — مستنيين التاني…';
+        } else {
+          var w = { rock: 'scis', paper: 'rock', scis: 'paper' };
+          var res = G[myKey] === G[oKey] ? 'تعادل!' : (w[G[myKey]] === G[oKey] ? 'كسبت 🎉' : 'خسرت 😅');
+          bodyEl.textContent = 'انت ' + emo[G[myKey]] + ' · هو/هي ' + emo[G[oKey]] + ' — ' + res;
+        }
+      } else {
+        if (!G.secret) {
+          bodyEl.textContent = mine2 ? 'اختار رقم من ١ لـ١٠٠ وسيبه للتاني يخمن' : 'مستنيين صاحب اللعبة يختار رقم';
+          if (mine2) {
+            var pb = document.createElement('button'); pb.className = 'act__b'; pb.textContent = 'اختار رقم';
+            pb.onclick = async function () {
+              var v = await askText('الرقم السري (١-١٠٠)', '');
+              var n = parseInt(v, 10); if (!(n >= 1 && n <= 100)) return toast('رقم من ١ لـ١٠٠');
+              var ng = Object.assign({}, G); ng.secret = n; ng.guesses = []; save(ng);
+            };
+            ge.appendChild(pb);
+          }
+        } else {
+          var gs = G.guesses || [];
+          bodyEl.textContent = gs.length ? gs.map(function (x) { return x.n + (x.h === 0 ? ' ✅' : x.h > 0 ? ' ⬆️' : ' ⬇️'); }).join(' · ') : 'ابدأ تخمن';
+          if (!mine2 && !(gs.length && gs[gs.length - 1].h === 0)) {
+            var gb = document.createElement('button'); gb.className = 'act__b'; gb.textContent = 'خمن';
+            gb.onclick = async function () {
+              var v = await askText('تخمينك (١-١٠٠)', '');
+              var n = parseInt(v, 10); if (!(n >= 1 && n <= 100)) return toast('رقم من ١ لـ١٠٠');
+              var ng = Object.assign({}, G); ng.guesses = (G.guesses || []).concat([{ n: n, h: n === G.secret ? 0 : (n < G.secret ? 1 : -1) }]);
+              save(ng);
+            };
+            ge.appendChild(gb);
+          }
+        }
+      }
+      return ge;
+    }
     if (m.kind === 'gift') {
       var gf = document.createElement('div'); gf.className = 'bgift';
       gf.innerHTML = '<div class="bgift__t">🎵 هدية</div><div class="bgift__n"></div>';
@@ -615,6 +678,16 @@
     };
     body.appendChild(gift);
 
+    var gb2 = document.createElement('button');
+    gb2.className = 'add'; gb2.style.marginTop = '8px'; gb2.textContent = 'نلعب لعبة';
+    gb2.onclick = async function () {
+      s.remove();
+      var pick = await askText('اكتب ١ لحجر ورقة مقص، أو ٢ لخمن الرقم', '1');
+      if (!pick) return;
+      var g = pick.trim() === '2' ? { g: 'num', secret: null, guesses: [] } : { g: 'rps', a: null, b: null };
+      await insert(base('game', { body: JSON.stringify(g) }));
+    };
+    body.appendChild(gb2);
     var lis = document.createElement('button');
     lis.className = 'add'; lis.style.marginTop = '8px'; lis.textContent = 'نسمع مع بعض';
     lis.onclick = async function () {
