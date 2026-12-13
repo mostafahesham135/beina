@@ -172,7 +172,7 @@
           }
           var r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick });
           if (r.data === 'taken') {
-            var take = confirm('المقعد ده مشغول — تاخده؟');
+            var take = await askSeat(pick);
             if (!take) { msg.textContent = ''; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
             r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick, p_force: true });
           }
@@ -190,6 +190,15 @@
           $$('.role__b', h).forEach(function (x) { x.disabled = false; });
         }
       };
+    });
+  }
+
+  function askSeat(name) {
+    return new Promise(function (resolve) {
+      var m = modal('<div class="modal__card"><p>المقعد ده مشغول من جهاز تاني.<br>تاخده وتدخل انت؟</p>' +
+        '<div class="act"><button class="act__b" id="seat-yes">خده</button><button class="act__b" id="seat-no">لأ</button></div></div>');
+      m.querySelector('#seat-yes').onclick = function () { m.remove(); resolve(true); };
+      m.querySelector('#seat-no').onclick = function () { m.remove(); resolve(false); };
     });
   }
   function gateMsg(t) { var m = document.getElementById('g-msg'); if (m) m.textContent = t || ''; }
