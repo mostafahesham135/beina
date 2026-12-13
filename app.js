@@ -283,6 +283,7 @@
     await loadMsgs();
     subscribe(); joinPresence(); initMusic();
     pingRead();
+    setTimeout(function () { if (!deferredPrompt) showInstall('howto'); }, 4500);
     setInterval(pollChat, 3500);
     pollChat();
     window.addEventListener('online', function () { flushOutbox(); loadMsgs(); });
@@ -491,8 +492,10 @@
   function renderStory() {
     var S = state.story || {}, el = $('#story');
     if (!hasStory(S)) {
-      el.innerHTML = '<div class="empty-cta"><h3>حكايتكم لسه فاضية</h3><p>خدنا شوية أسئلة صغيرة، وهنعمل منها صفحة تبقى ليكوا انتو الاتنين.</p><button id="cta-build">يلا نحكي حكايتنا</button></div>';
+      el.innerHTML = '<div id="days-card"></div><div id="daily-card"></div>' +
+        '<div class="empty-cta"><h3>حكايتكم لسه فاضية</h3><p>خدنا شوية أسئلة صغيرة، وهنعمل منها صفحة تبقى ليكوا انتو الاتنين.</p><button id="cta-build">يلا نحكي حكايتنا</button></div>';
       $('#cta-build').onclick = function () { openBuilder('wizard'); };
+      mountExtras();
       return;
     }
     var n = S.names || ['', ''], p = [];
@@ -1121,6 +1124,42 @@
     toast('اتنزّل');
   }
 
+
+  /* ================= INSTALL (PWA) ================= */
+  var deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstall('btn');
+  });
+  window.addEventListener('appinstalled', function () { localStorage.setItem('inst_off', '1'); var b = document.getElementById('inst'); if (b) b.remove(); });
+  function isStandalone() {
+    try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; }
+  }
+  function showInstall(mode) {
+    if (localStorage.getItem('inst_off') === '1' || document.getElementById('inst') || isStandalone()) return;
+    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    var bar = document.createElement('div');
+    bar.id = 'inst'; bar.className = 'inst';
+    var txt = mode === 'btn'
+      ? 'خلّي بينا على الشاشة الرئيسية — تفتحها من غير متصفح.'
+      : isIOS
+        ? 'تثبيت: دوس زر المشاركة تحت ← «إضافة إلى الشاشة الرئيسية».'
+        : 'تثبيت: من قايمة المتصفح ← «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية».';
+    bar.innerHTML = '<div class="inst__c"><p class="inst__t">' + esc(txt) + '</p>' +
+      (mode === 'btn' ? '<button class="inst__b">ثبّت</button>' : '') +
+      '<button class="inst__x" aria-label="قفل">×</button></div>';
+    document.body.appendChild(bar);
+    bar.querySelector('.inst__x').onclick = function () { localStorage.setItem('inst_off', '1'); bar.remove(); };
+    var b = bar.querySelector('.inst__b');
+    if (b) b.onclick = async function () {
+      bar.remove();
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch (e) {}
+      deferredPrompt = null;
+    };
+  }
   /* ================= TABS ================= */
   $('#tab-chat').onclick = function () { switchTab('chat'); };
   $('#tab-story').onclick = function () { switchTab('story'); };
