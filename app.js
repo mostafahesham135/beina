@@ -391,7 +391,15 @@
       var st = document.createElement('div');
       st.className = 'bst';
       st.dataset.id = m.id;
-      st.textContent = m.body || '💗';
+      if (m.media_path) {
+        var si = document.createElement('img');
+        si.className = 'bst__img'; si.alt = '';
+        mediaUrl(m.media_path).then(function (u) { if (u) si.src = u; });
+        si.addEventListener('click', function (ev) { ev.stopPropagation(); if (si.src) lightbox(si.src); });
+        st.appendChild(si);
+      } else {
+        st.textContent = m.body || '💗';
+      }
       longPress(st, function () { msgActions(m); });
       return st;
     }
@@ -526,10 +534,20 @@
       grid.appendChild(b);
     });
     body.appendChild(grid);
+    var own = document.createElement('button');
+    own.className = 'add'; own.style.marginTop = '14px'; own.textContent = 'ستيكر من صورة عندك';
+    own.onclick = function () { s.remove(); var f = document.getElementById('file-sticker'); if (f) f.click(); };
+    body.appendChild(own);
     var note = document.createElement('p');
     note.className = 'q__s'; note.style.marginTop = '14px';
     note.textContent = 'دوس على الستيكر وهيبعت على طول.';
     body.appendChild(note);
+  });
+  $('#file-sticker').addEventListener('change', async function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    toast('بنعمله ستيكر…');
+    try { var p = await upload(f, true, 640, 0.9); await insert(base('sticker', { media_path: p, media_mime: 'image/jpeg' })); }
+    catch (e) { console.error(e); toast('الستيكر مطلعش'); }
   });
   $('#btn-photo').addEventListener('click', function () { $('#file-photo').click(); });
   $('#file-photo').addEventListener('change', async function () {
