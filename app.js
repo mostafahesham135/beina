@@ -150,17 +150,17 @@
     h.innerHTML = '<p class="gate__note" style="margin:0 0 12px">لحظة…</p>';
     var names = [];
     try { var nr = await sb.rpc('code_names', { p_code: gateCode }); names = (nr.data || []).filter(Boolean); } catch (e) {}
-    var a = names[0] || 'الراجل', b = names[1] || 'الست';
+    var two = names.length >= 2 ? names : ['الراجل', 'الست'];
     h.innerHTML =
-      '<p class="gate__note" style="margin:0 0 12px">انت ' + esc(b) + ' ولا ' + esc(a) + '؟</p>' +
-      '<div class="role"><button class="role__b" data-r="him">' + esc(a) + '</button>' +
-      '<button class="role__b" data-r="her">' + esc(b) + '</button></div>' +
+      '<p class="gate__note" style="margin:0 0 12px">انت ' + esc(two[0]) + ' ولا ' + esc(two[1]) + '؟</p>' +
+      '<div class="role"><button class="role__b" data-n="' + esc(two[0]) + '">' + esc(two[0]) + '</button>' +
+      '<button class="role__b" data-n="' + esc(two[1]) + '">' + esc(two[1]) + '</button></div>' +
       '<div class="gate__msg" id="g-msg"></div>' +
       '<button class="gate__link" id="g-back">رجوع</button>';
     document.getElementById('g-back').onclick = function () { showGate(); };
     $$('.role__b', h).forEach(function (btn) {
       btn.onclick = async function () {
-        var role = btn.dataset.r;
+        var pick = btn.dataset.n;
         $$('.role__b', h).forEach(function (x) { x.disabled = true; });
         var msg = document.getElementById('g-msg');
         msg.textContent = 'بندخّلك…';
@@ -170,14 +170,14 @@
             var an = await sb.auth.signInAnonymously();
             if (an.error) { msg.textContent = 'مش قادرة أدخّلك، جرّب تاني'; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
           }
-          var r = await sb.rpc('join_room', { p_code: gateCode, p_role: role });
-          var map = { bad: 'الكود مش صح', revoked: 'الكود ده اتقفل', full: 'المكان ده كامل', bad_role: 'اختار تاني', no_auth: 'جرّب تاني' };
+          var r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick });
+          var map = { bad: 'الكود مش صح', revoked: 'الكود ده اتقفل', full: 'المكان ده كامل', bad_pick: 'اختار من الاسمين', taken: 'الاسم ده اتاخد — انت التاني', no_auth: 'جرّب تاني' };
           if (r.data !== 'ok' && r.data !== 'already') {
             msg.textContent = map[r.data] || 'حصلت مشكلة';
             $$('.role__b', h).forEach(function (x) { x.disabled = false; });
             return;
           }
-          localStorage.setItem('my_role', role);
+          localStorage.setItem('my_name', pick);
           await start();
         } catch (e) {
           console.error(e);
@@ -197,19 +197,26 @@
     s.querySelector('.sheet__x').onclick = function () { s.remove(); };
     var body = s.querySelector('#adm-body');
     body.innerHTML = '<div style="text-align:center;padding:6px 0 14px"><button class="add" id="adm-link">انسخ لينك اللوحة</button><p class="q__s" style="margin-top:8px">اللينك ده هو مفتاحك. احفظه في المفضلة أو على الشاشة الرئيسية، وبلاش تبعته لحد.</p></div>' +
-      '<div class="q"><p class="q__t">كود جديد</p><p class="q__s">اكتب اسم العروسين أو أي حاجة تعرفها بيها، واضغط. هيطلعلك كود تبعته لهم.</p><input type="text" id="adm-label" placeholder="مثلاً: أحمد وسارة" maxlength="40" /><button class="add" id="adm-new" style="margin-top:12px">اعمل كود جديد</button><div id="adm-out"></div></div><div id="adm-list"></div>';
+      '<div class="q"><p class="q__t">كود جديد</p><p class="q__s">اكتب اسمه واسمها زي ما هيبانوا في شاشة الدخول، وبعدين اعمل الكود.</p>' +
+      '<input type="text" id="adm-na" placeholder="اسمه" maxlength="24" style="margin-bottom:8px" />' +
+      '<input type="text" id="adm-nb" placeholder="اسمها" maxlength="24" />' +
+      '<input type="text" id="adm-label" placeholder="اسم للكود عندك انت (مثلاً: أحمد وسارة)" maxlength="40" style="margin-top:8px" />' +
+      '<button class="add" id="adm-new" style="margin-top:12px">اعمل كود جديد</button><div id="adm-out"></div></div><div id="adm-list"></div>';
     body.querySelector('#adm-link').onclick = function () {
       var u = 'https://mostafahesham135.github.io/beina/#adm=' + encodeURIComponent(state.adminToken);
       navigator.clipboard.writeText(u).then(function () { toast('اتنسخ — احفظه في مكان أمين'); }).catch(function () { prompt('انسخ اللينك ده', u); });
     };
     body.querySelector('#adm-new').onclick = async function () {
       var label = body.querySelector('#adm-label').value.trim();
-      var r = await sb.rpc('admin_new_room', { p_token: state.adminToken, p_label: label });
+      var na = body.querySelector('#adm-na').value.trim();
+      var nb = body.querySelector('#adm-nb').value.trim();
+      if (!na || !nb) return toast('اكتب اسمه واسمها الأول');
+      var r = await sb.rpc('admin_new_room', { p_token: state.adminToken, p_label: label, p_name_a: na, p_name_b: nb });
       if (r.error) return toast('مش عارفة أعمل كود');
       var d = r.data;
       body.querySelector('#adm-out').innerHTML = '<div class="code">' + esc(d.code) + '</div><button class="add" id="adm-copy">انسخ الكود</button>';
       body.querySelector('#adm-copy').onclick = function () { navigator.clipboard.writeText(d.code).then(function () { toast('اتنسخ'); }); };
-      body.querySelector('#adm-label').value = '';
+      body.querySelector('#adm-label').value = ''; body.querySelector('#adm-na').value = ''; body.querySelector('#adm-nb').value = '';
       loadAdminList(body);
     };
     loadAdminList(body);
