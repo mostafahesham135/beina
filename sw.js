@@ -1,5 +1,5 @@
-var CACHE = 'beina-v8';
-var SHELL = ['./', 'index.html', 'app.js?v=8', 'manifest.webmanifest'];
+var CACHE = 'beina-v9';
+var SHELL = ['./', 'index.html', 'app.js?v=42', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
@@ -45,7 +45,7 @@ self.addEventListener('push', function (e) {
   e.waitUntil(self.registration.showNotification(d.title || 'بينا', {
     body: d.body || 'رسالة جديدة',
     dir: 'rtl', lang: 'ar', tag: 'beina-' + (d.id || Date.now()),
-    data: d, vibrate: [80, 40, 80]
+    data: d, silent: true, vibrate: [], renotify: false, requireInteraction: false
   }));
 });
 self.addEventListener('notificationclick', function (e) {
