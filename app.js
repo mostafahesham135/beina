@@ -16,7 +16,35 @@
   /* ---------- tiny ui ---------- */
   function toast(t) { var h = document.createElement('div'); h.className = 'toast'; h.innerHTML = '<span></span>'; h.firstChild.textContent = t; document.body.appendChild(h); setTimeout(function () { h.remove(); }, 2200); }
   function modal(html) { var m = document.createElement('div'); m.className = 'modal'; m.innerHTML = html; m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('.modal__close')) m.remove(); }); $('#modal-host').appendChild(m); return m; }
-  function lightbox(src) { var l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = '<img src="' + esc(src) + '" alt="">'; l.addEventListener('click', function () { l.remove(); }); document.body.appendChild(l); }
+  function lightbox(src, m) {
+    var l = document.createElement('div'); l.className = 'lightbox';
+    var im = document.createElement('img'); im.src = src; l.appendChild(im);
+    if (m && m.id) {
+      var p = document.createElement('div'); p.className = 'lbx__panel';
+      p.innerHTML = '<div class="lbx__c" id="lbx-c">بحمّل الكومنتات…</div>' +
+        '<div class="lbx__row"><input id="lbx-in" placeholder="اكتب كومنت…" maxlength="200" /><button id="lbx-send">ابعته</button></div>';
+      l.appendChild(p);
+      var box = p.querySelector('#lbx-c');
+      function paint(list) {
+        if (!list.length) { box.innerHTML = '<div class="lbx__empty">لسه مفيش كومنت — اكتب أول واحد</div>'; return; }
+        box.innerHTML = list.map(function (c) {
+          return '<div class="lbx__cm"><b>' + esc(c.name || '') + '</b> ' + esc(c.body) + '</div>';
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+      sb.from('photo_comments').select('name,body,created_at').eq('msg', m.id).order('created_at', { ascending: true }).then(function (r) { paint(r.data || []); });
+      p.querySelector('#lbx-send').onclick = async function () {
+        var inp = p.querySelector('#lbx-in'); var v = (inp.value || '').trim(); if (!v) return;
+        inp.value = '';
+        var r = await sb.from('photo_comments').insert({ room: state.room, msg: m.id, uid: state.uid, name: (state.me && state.me.name) || '', body: v });
+        if (r.error) return toast('الكومنت مابعتش');
+        var q = await sb.from('photo_comments').select('name,body,created_at').eq('msg', m.id).order('created_at', { ascending: true });
+        paint(q.data || []);
+      };
+    }
+    l.addEventListener('click', function (e) { if (e.target === l) l.remove(); });
+    document.body.appendChild(l);
+  }
   function hhmm(d) { try { return new Intl.DateTimeFormat('ar-EG', { hour: '2-digit', minute: '2-digit' }).format(d); } catch (e) { return d.toTimeString().slice(0, 5); } }
   function dayKey(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
   function dayLabel(d) { var t = new Date(), y = new Date(); y.setDate(y.getDate() - 1); if (dayKey(d) === dayKey(t)) return 'النهارده'; if (dayKey(d) === dayKey(y)) return 'امبارح'; try { return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' }).format(d); } catch (e) { return d.toLocaleDateString(); } }
@@ -430,7 +458,13 @@
       img.style.minHeight = '120px'; img.style.background = 'rgba(0,0,0,.05)';
       el.appendChild(img);
       mediaUrl(m.media_path).then(function (u) { if (u) img.src = u; });
-      el.addEventListener('click', function (ev) { if (img.src && !ev.defaultPrevented) lightbox(img.src); });
+      el.addEventListener('click', function (ev) { if (img.src && !ev.defaultPrevented) lightbox(img.src, m); });
+    } else if (m.kind === 'video') {
+      var vid = document.createElement('video');
+      vid.controls = true; vid.playsInline = true; vid.preload = 'metadata';
+      vid.style.cssText = 'max-width:240px;border-radius:16px;display:block';
+      el.appendChild(vid);
+      mediaUrl(m.media_path).then(function (u) { if (u) vid.src = u; });
     } else {
       var wrap = document.createElement('div'); wrap.className = 'voice';
       var bars = '<div class="voice__bars">';
@@ -550,11 +584,62 @@
     catch (e) { console.error(e); toast('الستيكر مطلعش'); }
   });
   $('#btn-photo').addEventListener('click', function () { $('#file-photo').click(); });
+  function uploadBlob(blob, ext, type) {
+    var path = state.room + '/' + crypto.randomUUID() + '.' + ext;
+    return sb.storage.from('media').upload(path, blob, { contentType: type }).then(function (r) {
+      if (r.error) throw r.error;
+      state.urls[path] = URL.createObjectURL(blob);
+      return path;
+    });
+  }
+  var FILTERS = [
+    { n: 'زي ما هي', f: 'none' },
+    { n: 'دافي', f: 'saturate(1.15) contrast(1.05) sepia(.12)' },
+    { n: 'أبيض وأسود', f: 'grayscale(1) contrast(1.05)' },
+    { n: 'ناعم', f: 'saturate(1.05) brightness(1.06) contrast(.96)' },
+    { n: 'قديم', f: 'sepia(.45) contrast(1.1) brightness(.98)' },
+    { n: 'حالم', f: 'saturate(1.2) hue-rotate(-8deg) brightness(1.05)' }
+  ];
   $('#file-photo').addEventListener('change', async function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
-    toast('بنبعتها…');
-    try { var p = await upload(f, true); await insert(base('photo', { media_path: p, media_mime: 'image/jpeg' })); }
-    catch (e) { console.error(e); toast('الصورة مبعتتش'); }
+    if ((f.type || '').indexOf('video') === 0) {
+      if (f.size > 30 * 1024 * 1024) return toast('الفيديو كبير — خليه أقل من ٣٠ ميجا');
+      toast('بنبعته…');
+      try { var vp = await upload(f, false); await insert(base('video', { media_path: vp, media_mime: f.type || 'video/mp4' })); }
+      catch (e) { console.error(e); toast('الفيديو مابعتش'); }
+      return;
+    }
+    var url = URL.createObjectURL(f);
+    var m = modal('<div class="modal__card" style="padding:12px"><img id="flt-img" style="width:100%;max-height:46vh;object-fit:contain;border-radius:14px" />' +
+      '<div id="flt-row" style="display:flex;gap:6px;overflow-x:auto;padding:10px 0"></div>' +
+      '<div class="act"><button class="act__b" id="flt-ok">ابعت</button><button class="act__b" id="flt-x">لأ</button></div></div>');
+    var img = m.querySelector('#flt-img'); img.src = url;
+    var cur = 0, row = m.querySelector('#flt-row');
+    FILTERS.forEach(function (ff, i) {
+      var b = document.createElement('button');
+      b.className = 'act__b'; b.textContent = ff.n; b.style.whiteSpace = 'nowrap';
+      b.onclick = function () { cur = i; img.style.filter = ff.f === 'none' ? '' : ff.f; Array.prototype.forEach.call(row.children, function (c, j) { c.style.background = j === i ? '#f5e7ea' : ''; }); };
+      row.appendChild(b);
+    });
+    m.querySelector('#flt-x').onclick = function () { m.remove(); URL.revokeObjectURL(url); };
+    m.querySelector('#flt-ok').onclick = async function () {
+      m.remove();
+      try {
+        var pic = new Image();
+        await new Promise(function (res, rej) { pic.onload = res; pic.onerror = rej; pic.src = url; });
+        var sMax = Math.min(1, 1400 / Math.max(pic.width, pic.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(pic.width * sMax); cv.height = Math.round(pic.height * sMax);
+        var g = cv.getContext('2d');
+        var ff2 = FILTERS[cur].f; if (ff2 !== 'none') g.filter = ff2;
+        g.drawImage(pic, 0, 0, cv.width, cv.height);
+        var blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.82); });
+        URL.revokeObjectURL(url);
+        toast('بنبعتها…');
+        var p = await uploadBlob(blob, 'jpg', 'image/jpeg');
+        await insert(base('photo', { media_path: p, media_mime: 'image/jpeg' }));
+      } catch (e) { console.error(e); toast('الصورة مبعتتش'); }
+    };
   });
   var rec = null, chunks = [], startedAt = 0, tick = null, recMime = '';
   $('#btn-mic').addEventListener('click', async function () {
@@ -1022,6 +1107,19 @@
       };
       acts.appendChild(vb);
     }
+    if (mine && (m.kind === 'photo' || m.kind === 'video')) {
+      var ab = document.createElement('button'); ab.className = 'act__b'; ab.textContent = m.album ? 'ألبوم: ' + m.album : 'حطها في ألبوم';
+      ab.onclick = async function () {
+        mo.remove();
+        var nm = await askText('اسم الألبوم (مثلاً: رحلتنا، أول مرة)', m.album || '');
+        if (nm === null) return;
+        nm = nm.trim().slice(0, 24);
+        var r = await sb.from('messages').update({ album: nm || null }).eq('id', m.id);
+        if (r.error) return toast('مش عارفة أحطها');
+        m.album = nm || null; toast(nm ? 'بقت في ألبوم ' + nm : 'شلتها من الألبوم');
+      };
+      acts.appendChild(ab);
+    }
     mo.querySelector('[data-a="reply"]').onclick = function () { setReply(m); mo.remove(); };
     mo.querySelector('[data-a="love"]').onclick = async function () {
       var em = m.reaction ? '' : '❤️';
@@ -1155,10 +1253,10 @@
   /* ---------- memories ---------- */
   function mediaList() {
     var S = state.story || {}, out = [];
-    function add(p, at, k, cap) { if (p) out.push({ p: p, at: at || null, k: k || 'photo', cap: cap || '' }); }
+    function add(p, at, k, cap, alb) { if (p) out.push({ p: p, at: at || null, k: k || 'photo', cap: cap || '', alb: alb || '' }); }
     (state.msgs || []).forEach(function (m) {
       if (!m.media_path) return;
-      add(m.media_path, m.created_at, m.kind === 'voice' ? 'voice' : 'photo', m.body || '');
+      add(m.media_path, m.created_at, m.kind === 'voice' ? 'voice' : (m.kind === 'video' ? 'video' : 'photo'), m.body || '', m.album || '');
     });
     if (S.hero && S.hero.photo) add(S.hero.photo, null, 'photo', S.hero.line || '');
     if (S.mid && S.mid.photo) add(S.mid.photo, null, 'photo', S.mid.line || '');
@@ -1196,6 +1294,16 @@
     }
     h += '<div class="mem__head"><p class="mem__t" style="margin:0">كل حاجة عندكوا (' + nf.format(items.length) + ')</p>' +
       '<button class="add" id="dl-all" style="margin:0">نزّل كل حاجة</button></div>';
+    var albums = {}, aorder = [];
+    items.forEach(function (x) { if (x.alb) { if (!albums[x.alb]) { albums[x.alb] = []; aorder.push(x.alb); } albums[x.alb].push(x); } });
+    aorder.forEach(function (an) {
+      h += '<p class="mem__t">ألبوم ' + esc(an) + '</p><div class="grid">';
+      albums[an].forEach(function (x) {
+        h += '<div class="grid__c" data-p="' + esc(x.p) + '" data-k="' + esc(x.k) + '">' +
+          (x.k === 'video' ? '<video muted playsinline preload="metadata" data-src="' + esc(x.p) + '"></video><span class="grid__play">▶</span>' : '<img alt="" data-src="' + esc(x.p) + '" />') + '</div>';
+      });
+      h += '</div>';
+    });
     var groups = {}, order = [];
     items.forEach(function (x) {
       var key = x.at ? (function (d) { return d.getFullYear() + '-' + (d.getMonth() + 1); })(new Date(x.at)) : 'story';
