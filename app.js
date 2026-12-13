@@ -218,6 +218,25 @@
       m.querySelector('#pin-no').onclick = function () { m.remove(); resolve(null); };
     });
   }
+  function askText(title, val) {
+    return new Promise(function (resolve) {
+      var m = modal('<div class="modal__card"><p>' + esc(title) + '</p>' +
+        '<textarea id="at-in" rows="3" style="width:100%;border:1px solid #eadfe0;border-radius:14px;padding:12px;font-size:15px;font-family:var(--text);margin:6px 0 12px;resize:none"></textarea>' +
+        '<div class="act"><button class="act__b" id="at-ok">تمام</button><button class="act__b" id="at-no">لأ</button></div></div>');
+      var inp = m.querySelector('#at-in'); inp.value = val || '';
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+      m.querySelector('#at-ok').onclick = function () { var v = inp.value; m.remove(); resolve(v); };
+      m.querySelector('#at-no').onclick = function () { m.remove(); resolve(null); };
+    });
+  }
+  function askYes(title, yes) {
+    return new Promise(function (resolve) {
+      var m = modal('<div class="modal__card"><p>' + esc(title) + '</p>' +
+        '<div class="act"><button class="act__b" id="ay-y">' + esc(yes || 'تمام') + '</button><button class="act__b" id="ay-n">لأ</button></div></div>');
+      m.querySelector('#ay-y').onclick = function () { m.remove(); resolve(true); };
+      m.querySelector('#ay-n').onclick = function () { m.remove(); resolve(false); };
+    });
+  }
   function gateMsg(t) { var m = document.getElementById('g-msg'); if (m) m.textContent = t || ''; }
 
   /* ================= ADMIN ================= */
@@ -354,7 +373,9 @@
   function renderMsgs() {
     var box = $('#msgs'); box.innerHTML = '';
     var q = (state.searchQ || '').trim();
-    var list = q ? state.msgs.filter(function (m) { return (m.body || '').indexOf(q) >= 0; }) : state.msgs;
+    var nowT = Date.now();
+    var alive = state.msgs.filter(function (m) { return !m.expires_at || new Date(m.expires_at).getTime() > nowT; });
+    var list = q ? alive.filter(function (m) { return (m.body || '').indexOf(q) >= 0; }) : alive;
     if (q && !list.length) { box.innerHTML = '<div class="empty"><b>مفيش رسالة فيها «' + esc(q) + '»</b>جرّب كلمة تانية.</div>'; return; }
     if (!state.msgs.length) { box.innerHTML = '<div class="empty"><b>لسه مفيش كلام</b>ابعت أول كلمة… هي هتيجي هنا على طول.</div>'; return; }
     var last = '';
@@ -384,6 +405,7 @@
       rq.textContent = (who ? who + ': ' : '') + String(what).slice(0, 60);
       el.appendChild(rq);
     }
+    if (m.expires_at) { var ck = document.createElement('span'); ck.className = 'b__van'; ck.textContent = '⏱'; ck.title = 'بتختفي'; el.appendChild(ck); }
     if (m.kind === 'text') {
       var bd = document.createElement('span'); bd.className = 'b__body'; bd.textContent = m.body || '';
       el.appendChild(bd);
@@ -916,8 +938,8 @@
     if (mine && m.kind === 'text') {
       var eb = document.createElement('button'); eb.className = 'act__b'; eb.textContent = 'تعديل';
       eb.onclick = async function () {
-        var v = prompt('عدّل الرسالة', m.body || '');
         mo.remove();
+        var v = await askText('عدّل الرسالة', m.body || '');
         if (v === null) return;
         v = v.trim(); if (!v) return;
         var r = await sb.from('messages').update({ body: v, edited_at: new Date().toISOString() }).eq('id', m.id);
@@ -930,7 +952,7 @@
       var db = document.createElement('button'); db.className = 'act__b'; db.textContent = 'امسح';
       db.onclick = async function () {
         mo.remove();
-        if (!confirm('تمسح الرسالة دي عندك وعندها؟')) return;
+        if (!(await askYes('تمسح الرسالة دي عندك وعندها؟', 'امسح'))) return;
         var r = await sb.from('messages').delete().eq('id', m.id);
         if (r.error) return toast('مش عارفة أمسحها');
         state.msgs = state.msgs.filter(function (x) { return x.id !== m.id; });
@@ -938,6 +960,17 @@
         toast('اتمسحت');
       };
       acts.appendChild(db);
+      var vb = document.createElement('button'); vb.className = 'act__b'; vb.textContent = m.expires_at ? 'تشيل الاختفاء' : 'تختفي بعد ٢٤ ساعة';
+      vb.onclick = async function () {
+        mo.remove();
+        var when = m.expires_at ? null : new Date(Date.now() + 86400000).toISOString();
+        var r = await sb.from('messages').update({ expires_at: when }).eq('id', m.id);
+        if (r.error) return toast('مش عارفة أظبطها');
+        m.expires_at = when;
+        var el = document.querySelector('.b[data-id="' + m.id + '"]'); if (el) el.replaceWith(bubble(m));
+        toast(when ? 'هتختفي بعد ٢٤ ساعة' : 'شلت الاختفاء');
+      };
+      acts.appendChild(vb);
     }
     mo.querySelector('[data-a="reply"]').onclick = function () { setReply(m); mo.remove(); };
     mo.querySelector('[data-a="love"]').onclick = async function () {
