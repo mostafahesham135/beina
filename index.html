@@ -255,6 +255,10 @@ input,textarea{font:inherit;color:inherit}
 
 .bnote{max-width:88%;align-self:center;margin:8px 0;animation:pop .3s ease}
 .bnote__c{background:#fbf0f2;border:1px dashed #eccfd6;border-radius:18px;padding:12px 16px;font-family:var(--disp);font-size:15px;color:var(--rose2);text-align:center;line-height:1.9}
+
+.searchbar{display:none;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:rgba(253,247,241,.96)}
+.searchbar input{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;background:#fffdfa;outline:none}
+.searchbar button{width:30px;height:30px;border-radius:50%;background:#f5e7ea;color:var(--rose2)}
 @media (min-width:720px){ .msgs,.story{max-width:560px;margin:0 auto;width:100%} .composer,.top{max-width:560px;margin:0 auto;width:100%} }
 </style>
 </head>
@@ -265,7 +269,7 @@ input,textarea{font:inherit;color:inherit}
 <section class="gate" id="gate" hidden>
   <svg class="gate__heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.4-9A5.3 5.3 0 0 1 12 6.3 5.3 5.3 0 0 1 21.4 12c-1.9 4.3-9.4 9-9.4 9z"/></svg>
   <h1 class="gate__title">بينا</h1>
-  <p class="gate__sub" id="gate-sub">حاجة صغيرة بينكوا انتو الاتنين… محدش تاني يشوفها.</p>
+  <p class="gate__sub" id="gate-sub">حاجة صغيرة بينكوا انتو الاتنين… الكود هو المفتاح، وبيتبعت من صاحب الأبلكيشن بس.</p>
   <form class="gate__form" id="gate-form" autocomplete="off">
     <div class="field"><label id="lbl-code">كود الدخول</label><input id="in-code" type="text" inputmode="text" autocapitalize="none" spellcheck="false" placeholder="••••••••" /></div>
     <div class="field"><label>اسمك</label><input id="in-name" type="text" maxlength="24" placeholder="اكتب اسمك" /></div>
@@ -282,6 +286,12 @@ input,textarea{font:inherit;color:inherit}
         <div class="top__title">بينا</div>
         <div class="top__sub" id="top-sub"></div>
       </div>
+      <button class="cbtn" id="btn-search" aria-label="بحث">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      </button>
+      <button class="cbtn" id="btn-lock" aria-label="قفل المقعد">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>
+      </button>
       <button class="cbtn" id="btn-bell" aria-label="الإشعارات">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
       </button>
@@ -340,6 +350,6 @@ input,textarea{font:inherit;color:inherit}
 
 <div id="modal-host"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
