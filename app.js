@@ -275,21 +275,38 @@
     s.querySelector('.sheet__x').onclick = function () { s.remove(); };
     var body = s.querySelector('#adm-body');
     body.innerHTML = '<div style="text-align:center;padding:6px 0 14px"><button class="add" id="adm-link">انسخ لينك اللوحة</button><p class="q__s" style="margin-top:8px">اللينك ده هو مفتاحك. احفظه في المفضلة أو على الشاشة الرئيسية، وبلاش تبعته لحد.</p></div>' +
+      '<div style="text-align:center;padding:0 0 12px"><button class="add" id="adm-pitch">شرح للعميل</button></div>' +
       '<div class="q"><p class="q__t">كود جديد</p><p class="q__s">اكتب اسمه واسمها زي ما هيبانوا في شاشة الدخول، وبعدين اعمل الكود.</p>' +
       '<input type="text" id="adm-na" placeholder="اسمه" maxlength="24" style="margin-bottom:8px" />' +
       '<input type="text" id="adm-nb" placeholder="اسمها" maxlength="24" />' +
       '<input type="text" id="adm-label" placeholder="اسم للكود عندك انت (مثلاً: أحمد وسارة)" maxlength="40" style="margin-top:8px" />' +
+      '<div class="act" style="gap:8px;margin-top:8px"><button class="act__b" data-days="7">٧ أيام تجربة</button><button class="act__b" data-days="30">٣٠ يوم</button><button class="act__b" data-days="">بدون مدة</button></div>' +
       '<button class="add" id="adm-new" style="margin-top:12px">اعمل كود جديد</button><div id="adm-out"></div></div><div id="adm-list"></div>';
+    body.querySelector('#adm-pitch').onclick = function () {
+      var txt = 'بينا — أبليكيشن خاص ليكو انتو الاتنين 🤍\n\n• مكان مقفول عليكو انتو بس، مش على السوشيال ميديا.\n• رسايل وصور وفويس، وكل حاجة بتوصل في نفس اللحظة.\n• بيتثبت على الشاشة الرئيسية زي أي أبليكيشن.\n• رسايل حلوة بتوصلكو لوحدها، وألعاب وذكريات وعدّاد للأيام.\n• محدش يدخل غير بالكود اللي انت بتبعته، والغرفة مقفولة على مقعدين.\n\nالكود: ';
+      var m = modal('<div class="modal__card"><p style="font-size:14px;line-height:1.7;white-space:pre-wrap" id="pitch-t"></p>' +
+        '<div class="act"><button class="act__b" id="pitch-copy">انسخ الشرح</button><a class="act__b" id="pitch-wa" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">واتساب</a></div></div>');
+      m.querySelector('#pitch-t').textContent = txt;
+      m.querySelector('#pitch-copy').onclick = function () { navigator.clipboard.writeText(txt).then(function () { toast('اتنسخ'); }); };
+      m.querySelector('#pitch-wa').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+    };
     body.querySelector('#adm-link').onclick = function () {
       var u = 'https://mostafahesham135.github.io/beina/#adm=' + encodeURIComponent(state.adminToken);
       navigator.clipboard.writeText(u).then(function () { toast('اتنسخ — احفظه في مكان أمين'); }).catch(function () { prompt('انسخ اللينك ده', u); });
     };
+    var pickDays = null;
+    $$('[data-days]', body).forEach(function (b) {
+      b.onclick = function () {
+        pickDays = b.dataset.days ? parseInt(b.dataset.days, 10) : null;
+        $$('[data-days]', body).forEach(function (x) { x.style.background = x === b ? '#f5e7ea' : ''; });
+      };
+    });
     body.querySelector('#adm-new').onclick = async function () {
       var label = body.querySelector('#adm-label').value.trim();
       var na = body.querySelector('#adm-na').value.trim();
       var nb = body.querySelector('#adm-nb').value.trim();
       if (!na || !nb) return toast('اكتب اسمه واسمها الأول');
-      var r = await sb.rpc('admin_new_room', { p_token: state.adminToken, p_label: label, p_name_a: na, p_name_b: nb });
+      var r = await sb.rpc('admin_new_room', { p_token: state.adminToken, p_label: label, p_name_a: na, p_name_b: nb, p_days: pickDays });
       if (r.error) return toast('مش عارفة أعمل كود');
       var d = r.data;
       body.querySelector('#adm-out').innerHTML = '<div class="code">' + esc(d.code) + '</div><button class="add" id="adm-copy">انسخ الكود</button>';
@@ -309,11 +326,12 @@
       return '<div class="arow ' + (x.revoked_at ? 'arow--off' : '') + '">' +
         '<div class="arow__l">' + esc(x.label || 'بدون اسم') + '</div>' +
         '<div class="code" style="font-size:18px;padding:10px">' + esc(x.code) + '</div>' +
-        '<div class="arow__m">' + nf.format(x.members) + ' داخل · ' + nf.format(x.msgs) + ' رسالة · ' + esc(when.toLocaleDateString('ar-EG')) + (x.revoked_at ? ' · مقفول' : '') + '</div>' +
+        '<div class="arow__m">' + nf.format(x.members) + ' داخل · ' + nf.format(x.msgs) + ' رسالة (' + nf.format(x.msgs7 || 0) + ' الأسبوع ده) · ' + esc(when.toLocaleDateString('ar-EG')) + (x.revoked_at ? ' · مقفول' : '') + '</div>' +
+        (x.trial_until ? '<div class="arow__m" style="color:' + (new Date(x.trial_until) < new Date() ? '#b3261e' : '#1f7a4d') + '">' + (new Date(x.trial_until) < new Date() ? 'التجربة خلصت' : 'تجربة — فاضل ' + nf.format(Math.max(0, Math.ceil((new Date(x.trial_until) - new Date()) / 86400000))) + ' يوم') + '</div>' : '') +
         ((x.people || []).length ? '<div class="arow__m">' + (x.people || []).map(function (p) { return esc(p.name || '') + (p.email ? ' · ' + esc(p.email) : ''); }).join('<br>') + '</div>' : '') +
         '<div class="arow__b"><button data-copy="' + esc(x.code) + '">انسخ</button>' +
         '<a href="https://wa.me/?text=' + encodeURIComponent('دي دعوة أبلكيشن بينا 🤍\nكودكوا: ' + x.code + '\nhttps://mostafahesham135.github.io/beina/') + '" target="_blank" rel="noopener" style="border-radius:11px;padding:8px 14px;font-size:12.5px;font-weight:600;background:#e7f5ec;color:#1f7a4d;text-decoration:none">واتساب</a>' +
-        ((x.people || []).filter(function (p) { return p.email; }).length ? '<button data-reset="' + esc((x.people || []).filter(function (p) { return p.email; })[0].email) + '">كلمة سر مؤقتة</button>' : '') +
+
         '<button data-free="' + esc(x.id) + '">فاضي المقاعد</button>' +
         '<button class="' + (x.revoked_at ? '' : 'danger') + '" data-rev="' + esc(x.id) + '" data-on="' + (x.revoked_at ? '0' : '1') + '">' + (x.revoked_at ? 'رجّعه' : 'اقفله') + '</button></div></div>';
     }).join('');
