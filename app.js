@@ -133,7 +133,7 @@
       var r = await sb.rpc('check_code', { p_code: c });
       if (r.data !== 'ok') { $('#g-msg').textContent = r.data === 'revoked' ? 'الكود ده اتقفل' : r.data === 'full' ? 'المكان ده كامل' : 'الكود مش صح'; return; }
       gateCode = c;
-      step2();
+      chooseRole();
     };
     $('#g-owner').onclick = async function () {
       var v = prompt('الصق لينك اللوحة بتاعك');
@@ -145,54 +145,43 @@
       state.adminToken = t; localStorage.setItem('adm_token', t); openAdmin();
     };
   }
-  function step2() {
+  function chooseRole() {
     var h = gateHost();
     h.innerHTML =
-      '<form id="g2" class="gate__form" autocomplete="on">' +
-      '<div class="field"><label>اسمك</label><input id="g-name" type="text" maxlength="24" placeholder="اكتب اسمك" /></div>' +
-      '<div class="field"><label>إيميلك</label><input id="g-email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" /></div>' +
-      '<div class="field"><label>كلمة السر (٦ حروف على الأقل)</label><input id="g-pass" type="password" placeholder="••••••••" /></div>' +
-      '<button class="gate__btn" type="submit">ادخل</button>' +
-      '<div class="gate__msg" id="g-msg"></div></form>' +
-      '<p class="gate__note">إيميلك وكلمة السر بتوعك انت بس. مش بنبعت أي إيميل تأكيد.</p>' +
+      '<p class="gate__note" style="margin:0 0 12px">انت مين فيهم؟</p>' +
+      '<div class="role"><button class="role__b" data-r="him">أنا الراجل</button>' +
+      '<button class="role__b" data-r="her">أنا الست</button></div>' +
+      '<div class="gate__msg" id="g-msg"></div>' +
       '<button class="gate__link" id="g-back">رجوع</button>';
     document.getElementById('g-back').onclick = function () { showGate(); };
-    var nameIn = document.getElementById('g-name');
-    if (nameIn) { nameIn.value = localStorage.getItem('my_name') || ''; }
-    document.getElementById('g2').onsubmit = async function (e) {
-      e.preventDefault();
-      var email = document.getElementById('g-email').value.trim();
-      var pass = document.getElementById('g-pass').value;
-      var nm = nameIn ? (nameIn.value.trim() || email.split('@')[0]) : '';
-      var msg = document.getElementById('g-msg');
-      if (!email || email.indexOf('@') < 1) { msg.textContent = 'اكتب إيميل صح'; return; }
-      if (pass.length < 6) { msg.textContent = 'كلمة السر قصيرة'; return; }
-      var btn = e.target.querySelector('.gate__btn'); btn.disabled = true; msg.textContent = '';
-      try {
-        var s = await sb.auth.getSession();
-        var user = s.data.session && s.data.session.user;
-        if (!user) {
-          var su = await sb.auth.signUp({ email: email, password: pass });
-          if (su.error && /registered|exists/i.test(su.error.message)) {
-            var si = await sb.auth.signInWithPassword({ email: email, password: pass });
-            if (si.error) { btn.disabled = false; msg.textContent = 'الإيميل ده متسجل قبل كده، وكلمة السر مش صح'; return; }
-            user = si.data.user;
-          } else if (su.error) { btn.disabled = false; msg.textContent = su.error.message; return; }
-          else {
-            if (!su.data.session) { btn.disabled = false; msg.textContent = 'محتاج تأكيد الإيميل، بلاش'; return; }
-            user = su.data.user;
+    $$('.role__b', h).forEach(function (b) {
+      b.onclick = async function () {
+        var role = b.dataset.r;
+        $$('.role__b', h).forEach(function (x) { x.disabled = true; });
+        var msg = document.getElementById('g-msg');
+        msg.textContent = 'بندخّلك…';
+        try {
+          var s = await sb.auth.getSession();
+          if (!s.data.session) {
+            var an = await sb.auth.signInAnonymously();
+            if (an.error) { msg.textContent = 'مش قادرة أدخّلك، جرّب تاني'; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
           }
+          var r = await sb.rpc('join_room', { p_code: gateCode, p_role: role });
+          var map = { bad: 'الكود مش صح', revoked: 'الكود ده اتقفل', full: 'المكان ده كامل', bad_role: 'اختار تاني', no_auth: 'جرّب تاني' };
+          if (r.data !== 'ok' && r.data !== 'already') {
+            msg.textContent = map[r.data] || 'حصلت مشكلة';
+            $$('.role__b', h).forEach(function (x) { x.disabled = false; });
+            return;
+          }
+          localStorage.setItem('my_role', role);
+          await start();
+        } catch (e) {
+          console.error(e);
+          msg.textContent = 'مش قادرة أوصل، اتأكد من النت';
+          $$('.role__b', h).forEach(function (x) { x.disabled = false; });
         }
-        state.session = (await sb.auth.getSession()).data.session;
-        var r = await sb.rpc('join_room', { p_code: gateCode, p_name: nm });
-        if (r.error) throw r.error;
-        var map = { bad: 'الكود مش صح', revoked: 'الكود ده اتقفل', full: 'المكان ده كامل', already: 'انت داخل مكان بالفعل' };
-        if (r.data !== 'ok' && r.data !== 'already') { btn.disabled = false; msg.textContent = map[r.data] || 'حصلت مشكلة'; return; }
-        localStorage.setItem('my_name', nm);
-        await start();
-      } catch (err) { console.error(err); btn.disabled = false; msg.textContent = 'مش قادرة أوصل، اتأكد من النت'; }
-    };
-    var f = document.getElementById('g-email'); if (f) f.focus();
+      };
+    });
   }
   function gateMsg(t) { var m = document.getElementById('g-msg'); if (m) m.textContent = t || ''; }
 
@@ -309,6 +298,7 @@
     warmUrls(state.msgs.map(function (m) { return m.media_path; }));
     scrollDown(false);
     paintReads();
+    renderStrip();
   }
   function renderMsgs() {
     var box = $('#msgs'); box.innerHTML = '';
@@ -375,6 +365,7 @@
     if (!sep || sep.textContent !== dayLabel(d)) { var s = document.createElement('div'); s.className = 'day'; s.textContent = dayLabel(d); box.appendChild(s); }
     box.appendChild(bubble(m)); scrollDown(true);
     cacheMsgs();
+    renderStrip();
     if (m.sender !== state.uid) pingRead();
   }
   function subscribe() {
@@ -1125,6 +1116,23 @@
   }
 
 
+
+  function renderStrip() {
+    var box = document.getElementById('strip');
+    if (!box) return;
+    var photos = (state.msgs || []).filter(function (m) { return m.kind === 'photo' && m.media_path; }).slice(-12).reverse();
+    if (!photos.length) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+    box.innerHTML = photos.map(function (m) {
+      return '<div class="strip__c" data-p="' + esc(m.media_path) + '"><img alt="" data-src="' + esc(m.media_path) + '" /></div>';
+    }).join('') + '<button class="strip__all" id="strip-all">كل الصور</button>';
+    $$('[data-src]', box).forEach(function (n) { mediaUrl(n.dataset.src).then(function (u) { if (u) n.src = u; }); });
+    $$('.strip__c', box).forEach(function (c) {
+      c.onclick = function () { mediaUrl(c.dataset.p).then(function (u) { if (u) lightbox(u); }); };
+    });
+    var a = document.getElementById('strip-all');
+    if (a) a.onclick = function () { switchTab('mem'); };
+  }
   /* ================= INSTALL (PWA) ================= */
   var deferredPrompt = null;
   window.addEventListener('beforeinstallprompt', function (e) {
