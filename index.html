@@ -249,6 +249,9 @@ input,textarea{font:inherit;color:inherit}
 .strip__c{flex:none;width:66px;height:66px;border-radius:14px;overflow:hidden;background:#f2e4da;border:1px solid var(--line)}
 .strip__c img{width:100%;height:100%;object-fit:cover;display:block}
 .strip__all{flex:none;height:66px;padding:0 14px;border-radius:14px;background:#f7e9ee;color:var(--rose2);font-size:12px;font-weight:600}
+
+.instbar{position:fixed;inset-inline:0;bottom:calc(64px + var(--safe-b));display:flex;justify-content:center;z-index:39;padding:0 14px}
+.instbar__b{width:100%;max-width:420px;background:#fffdfa;border:1px solid var(--line);color:var(--rose2);border-radius:14px;padding:10px;font-size:12.5px;font-weight:600;box-shadow:0 8px 20px rgba(140,80,90,.14)}
 @media (min-width:720px){ .msgs,.story{max-width:560px;margin:0 auto;width:100%} .composer,.top{max-width:560px;margin:0 auto;width:100%} }
 </style>
 </head>
@@ -332,6 +335,6 @@ input,textarea{font:inherit;color:inherit}
 
 <div id="modal-host"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
