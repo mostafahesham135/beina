@@ -274,7 +274,7 @@
     var rm = await sb.rpc('my_room');
     if (!rm.data) return showGate();
     state.room = rm.data;
-    var mem = await sb.from('members').select('uid,name');
+    var mem = await sb.from('members').select('uid,name,alias');
     if (!mem.data || !mem.data.length) return showGate();
     state.me = mem.data.filter(function (m) { return m.uid === state.uid; })[0] || { name: '' };
     state.partner = mem.data.filter(function (m) { return m.uid !== state.uid; })[0] || null;
@@ -332,7 +332,7 @@
   }
   function playIcon() { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>'; }
   function bubble(m) {
-    var mine = m.sender === state.uid, el = document.createElement('div');
+    var mine = m.sender === state.uid || (!!state.me && ((state.me.alias && m.sender_name === state.me.alias) || (state.me.name && m.sender_name === state.me.name))), el = document.createElement('div');
     el.className = 'b ' + (mine ? 'b--out' : 'b--in') + (m.kind !== 'text' ? ' b--media' : '');
     el.dataset.id = m.id;
     if (m.reply_id) {
