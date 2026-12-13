@@ -442,6 +442,45 @@
       lc.appendChild(lb);
       return lc;
     }
+    if (m.kind === 'guess') {
+      var gq = document.createElement('div'); gq.className = 'bgift'; gq.dataset.id = m.id;
+      try { var GG = JSON.parse(m.body || '{}'); } catch (e) { var GG = {}; }
+      var gt = document.createElement('div'); gt.className = 'bgift__t'; gt.textContent = '🖼️ خمن الصورة';
+      gq.appendChild(gt);
+      var gi = document.createElement('img');
+      gi.style.cssText = 'width:100%;border-radius:12px;filter:blur(14px);margin:6px 0';
+      mediaUrl(GG.p).then(function (u) { if (u) gi.src = u; });
+      gq.appendChild(gi);
+      var gb2 = document.createElement('button'); gb2.className = 'act__b'; gb2.textContent = 'شوفها';
+      gb2.onclick = function () {
+        gi.style.filter = 'none';
+        if (GG.a) { var an = document.createElement('div'); an.className = 'bgift__n'; an.textContent = 'الجواب: ' + GG.a; gq.appendChild(an); }
+        gb2.remove();
+      };
+      gq.appendChild(gb2);
+      return gq;
+    }
+    if (m.kind === 'q20') {
+      var q2e = document.createElement('div'); q2e.className = 'bgift'; q2e.dataset.id = m.id;
+      try { var QQ = JSON.parse(m.body || '{}'); } catch (e) { var QQ = {}; }
+      var qt2 = document.createElement('div'); qt2.className = 'bgift__t'; qt2.textContent = '❓ ٢٠ سؤال';
+      q2e.appendChild(qt2);
+      var qb2 = document.createElement('div'); qb2.className = 'bgift__n';
+      qb2.textContent = 'فاضل ' + nf.format(QQ.left == null ? 20 : QQ.left) + ' سؤال — اسألوا بعض وأهو/هي يرد بـ«أيوة» أو «لأ»';
+      q2e.appendChild(qb2);
+      if ((QQ.left == null ? 20 : QQ.left) > 0) {
+        var qbtn = document.createElement('button'); qbtn.className = 'act__b'; qbtn.textContent = 'سألت سؤال';
+        qbtn.onclick = async function () {
+          var nq = { left: (QQ.left == null ? 20 : QQ.left) - 1 };
+          var r = await sb.from('messages').update({ body: JSON.stringify(nq) }).eq('id', m.id);
+          if (r.error) return toast('مش عارفة أحدّث');
+          m.body = JSON.stringify(nq);
+          var el3 = document.querySelector('[data-id="' + m.id + '"]'); if (el3) el3.replaceWith(bubble(m));
+        };
+        q2e.appendChild(qbtn);
+      }
+      return q2e;
+    }
     if (m.kind === 'quiz') {
       var qe = document.createElement('div'); qe.className = 'bgift'; qe.dataset.id = m.id;
       try { var Q = JSON.parse(m.body || '{}'); } catch (e) { var Q = {}; }
@@ -770,6 +809,43 @@
       await insert(base('quiz', { body: JSON.stringify(q) }));
     };
     body.appendChild(q2);
+
+    var b38 = document.createElement('button');
+    b38.className = 'add'; b38.style.marginTop = '8px'; b38.textContent = 'خمن الصورة';
+    b38.onclick = async function () {
+      s.remove();
+      var photos = state.msgs.filter(function (x) { return x.kind === 'photo' && x.media_path; });
+      if (!photos.length) return toast('محتاجين صورة الأول');
+      var pick = photos[Math.floor(Math.random() * photos.length)];
+      var ans = await askText('اكتب الجواب (أو سيبه فاضي)', '');
+      await insert(base('guess', { body: JSON.stringify({ p: pick.media_path, a: (ans || '').trim().slice(0, 60) }) }));
+    };
+    body.appendChild(b38);
+
+    var b40 = document.createElement('button');
+    b40.className = 'add'; b40.style.marginTop = '8px'; b40.textContent = '٢٠ سؤال';
+    b40.onclick = async function () {
+      s.remove();
+      await insert(base('q20', { body: JSON.stringify({ left: 20 }) }));
+    };
+    body.appendChild(b40);
+
+    var b43 = document.createElement('button');
+    b43.className = 'add'; b43.style.marginTop = '8px'; b43.textContent = 'كروت مقلوبة';
+    b43.onclick = function () { s.remove(); memoryGame(); };
+    body.appendChild(b43);
+
+    var b44 = document.createElement('button');
+    b44.className = 'add'; b44.style.marginTop = '8px'; b44.textContent = 'ترتيب أغاني';
+    b44.onclick = async function () {
+      s.remove();
+      var nm = await askText('اسم أغنية تضيفها لقايمتكم', '');
+      if (!nm || !nm.trim()) return;
+      var cur = (state.kv.songs && state.kv.songs.list) || [];
+      var ok = await setKv('songs', { list: cur.concat([nm.trim().slice(0, 60)]) });
+      if (ok) { toast('اتضافت'); switchTab('us'); }
+    };
+    body.appendChild(b44);
 
     var lis = document.createElement('button');
     lis.className = 'add'; lis.style.marginTop = '8px'; lis.textContent = 'نسمع مع بعض';
@@ -1678,6 +1754,34 @@
   }
   function daysSince(d) { return Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000)); }
   function occasionList() { try { return JSON.parse(localStorage.getItem('occ') || '[]'); } catch (e) { return []; } }
+  function memoryGame() {
+    var icons = ['💗', '🌹', '🌙', '☕', '🎶', '🍫', '🐣', '✨'];
+    var deck = icons.concat(icons).sort(function () { return Math.random() - 0.5; });
+    var open = [], done = 0, lock = false;
+    var m = modal('<div class="modal__card" style="padding:12px"><p style="font-family:var(--disp);font-size:18px;color:var(--rose2);text-align:center">كروت مقلوبة</p>' +
+      '<div id="mg" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0"></div>' +
+      '<button class="act__b" id="mg-x">قفل</button></div>');
+    var grid = m.querySelector('#mg');
+    deck.forEach(function (ic, i) {
+      var c = document.createElement('button');
+      c.textContent = '•'; c.style.cssText = 'aspect-ratio:1;font-size:26px;border-radius:14px;background:#fffaf5;border:1px solid var(--line)';
+      c.onclick = function () {
+        if (lock || c.dataset.open === '1' || c.dataset.done === '1') return;
+        c.textContent = ic; c.dataset.open = '1'; open.push({ c: c, ic: ic });
+        if (open.length === 2) {
+          lock = true;
+          var a = open[0], b = open[1];
+          setTimeout(function () {
+            if (a.ic === b.ic) { a.c.dataset.done = '1'; b.c.dataset.done = '1'; a.c.style.background = '#f7e3e8'; b.c.style.background = '#f7e3e8'; done++; if (done === icons.length) toast('خلصتوها كلها ♥'); }
+            else { a.c.textContent = '•'; b.c.textContent = '•'; a.c.dataset.open = '0'; b.c.dataset.open = '0'; }
+            open = []; lock = false;
+          }, 650);
+        }
+      };
+      grid.appendChild(c);
+    });
+    m.querySelector('#mg-x').onclick = function () { m.remove(); };
+  }
   function renderUs() {
     var box = $('#us'); if (!box) return;
     var first = state.msgs.length ? state.msgs[0].created_at : null;
@@ -1737,6 +1841,14 @@
     h += '<div class="card"><p class="card__t">خطتنا الأسبوع</p><p class="q__s" id="us-plan-t">' + (plan ? esc(plan) : 'لسه مفيش خطة') + '</p>' +
       '<button class="add" id="us-plan" style="margin-top:8px">' + (plan ? 'غيّر الخطة' : 'اكتب الخطة') + '</button></div>';
 
+    var songs = (state.kv.songs && state.kv.songs.list) || [];
+    h += '<div class="card"><p class="card__t">أغانينا</p>' +
+      (songs.length ? songs.map(function (sg, si) {
+        return '<div class="lbx__cm" style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>' + nf.format(si + 1) + '. ' + esc(sg) + '</span>' +
+          '<span><button data-up="' + si + '" class="act__b" style="padding:2px 8px">▲</button> <button data-del="' + si + '" class="act__b" style="padding:2px 8px">×</button></span></div>';
+      }).join('') : '<p class="q__s">لسه مفيش أغاني</p>') +
+      '<button class="add" id="us-song" style="margin-top:8px">ضيف أغنية</button></div>';
+
     h += '<div class="card"><p class="card__t">فيديو من صوركم</p><p class="q__s">عرض سريع لكل صوركم مع بعض</p>' +
       '<button class="add" id="us-slides" style="margin-top:8px">شغّل العرض</button></div>';
 
@@ -1775,6 +1887,27 @@
       if (v === null) return;
       if (await setKv('plan', { text: v.trim().slice(0, 300) })) renderUs();
     };
+    $('#us-song').onclick = async function () {
+      var nm2 = await askText('اسم أغنية', '');
+      if (!nm2 || !nm2.trim()) return;
+      var cur2 = (state.kv.songs && state.kv.songs.list) || [];
+      if (await setKv('songs', { list: cur2.concat([nm2.trim().slice(0, 60)]) })) renderUs();
+    };
+    $$('[data-up]', box).forEach(function (b) {
+      b.onclick = async function () {
+        var i2 = parseInt(b.dataset.up, 10), arr2 = ((state.kv.songs && state.kv.songs.list) || []).slice();
+        if (i2 <= 0) return;
+        var t3 = arr2[i2 - 1]; arr2[i2 - 1] = arr2[i2]; arr2[i2] = t3;
+        if (await setKv('songs', { list: arr2 })) renderUs();
+      };
+    });
+    $$('[data-del]', box).forEach(function (b) {
+      b.onclick = async function () {
+        var i3 = parseInt(b.dataset.del, 10), arr3 = ((state.kv.songs && state.kv.songs.list) || []).slice();
+        arr3.splice(i3, 1);
+        if (await setKv('songs', { list: arr3 })) renderUs();
+      };
+    });
     $('#us-slides').onclick = function () {
       var items = mediaList().filter(function (x) { return x.k === 'photo'; });
       if (!items.length) return toast('لسه مفيش صور');
