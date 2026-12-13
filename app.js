@@ -346,6 +346,12 @@
   }
   function playIcon() { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>'; }
   function bubble(m) {
+    if (m.kind === 'note') {
+      var ne = document.createElement('div');
+      ne.className = 'bnote';
+      ne.innerHTML = '<div class="bnote__c">' + esc(m.body || '') + '</div>';
+      return ne;
+    }
     var mine = m.sender === state.uid || (!!state.me && ((state.me.alias && m.sender_name === state.me.alias) || (state.me.name && m.sender_name === state.me.name))), el = document.createElement('div');
     el.className = 'b ' + (mine ? 'b--out' : 'b--in') + (m.kind !== 'text' ? ' b--media' : '');
     el.dataset.id = m.id;
