@@ -236,6 +236,7 @@
         '<div class="arow__b"><button data-copy="' + esc(x.code) + '">انسخ</button>' +
         '<a href="https://wa.me/?text=' + encodeURIComponent('دي دعوة أبلكيشن بينا 🤍\nكودكوا: ' + x.code + '\nhttps://mostafahesham135.github.io/beina/') + '" target="_blank" rel="noopener" style="border-radius:11px;padding:8px 14px;font-size:12.5px;font-weight:600;background:#e7f5ec;color:#1f7a4d;text-decoration:none">واتساب</a>' +
         ((x.people || []).filter(function (p) { return p.email; }).length ? '<button data-reset="' + esc((x.people || []).filter(function (p) { return p.email; })[0].email) + '">كلمة سر مؤقتة</button>' : '') +
+        '<button data-free="' + esc(x.id) + '">فاضي المقاعد</button>' +
         '<button class="' + (x.revoked_at ? '' : 'danger') + '" data-rev="' + esc(x.id) + '" data-on="' + (x.revoked_at ? '0' : '1') + '">' + (x.revoked_at ? 'رجّعه' : 'اقفله') + '</button></div></div>';
     }).join('');
     $$('[data-copy]', list).forEach(function (b) { b.onclick = function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast('اتنسخ'); }); }; });
@@ -246,6 +247,14 @@
         var r = await sb.rpc('admin_reset_password', { p_token: state.adminToken, p_email: b.dataset.reset, p_new: pw });
         if (r.error) return toast('مش عارفة');
         toast(r.data === 'ok' ? 'اتغيرت — ابعتهاله' : r.data === 'short' ? 'قصيرة' : 'مفيش حساب بالإيميل ده');
+      };
+    });
+    $$('[data-free]', list).forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('أفاضي المقاعد التانية في المكان ده؟ الرسايل والصور هتفضل زي ما هي.')) return;
+        var r = await sb.rpc('admin_free_seats', { p_token: state.adminToken, p_room: b.dataset.free });
+        toast(r.error ? 'مش عارفة' : 'المقاعد فضيت');
+        loadAdminList(body);
       };
     });
     $$('[data-rev]', list).forEach(function (b) {
