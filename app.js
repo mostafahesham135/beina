@@ -437,6 +437,7 @@
     else { state.msgs = r.data || []; cacheMsgs(); }
     renderMsgs();
     try { paintSuggestions(); } catch (e) {}
+    try { paintAvatars(); } catch (e) {}
     warmUrls(state.msgs.map(function (m) { return m.media_path; }));
     scrollDown(false);
     paintReads();
@@ -734,6 +735,7 @@
     cacheMsgs();
     renderStrip();
     try { paintSuggestions(); } catch (e) {}
+    try { paintAvatars(); } catch (e) {}
     if (m.sender !== state.uid) { pingRead(); try { playAlert(); } catch (e) {} }
   }
   function subscribe() {
@@ -2119,6 +2121,19 @@
     if (SWEET.some(function (w) { return t.indexOf(w) >= 0; })) return ['وأنا أكتر ♥', 'قلبي', 'وحشتيني'];
     return ['حاضر', 'بحبك ♥', 'كلامك صح'];
   }
+  function paintAvatars() {
+    var host = document.getElementById('hdr-av');
+    if (!host) return;
+    var av = (state.kv.avatars && state.kv.avatars.map) || {};
+    var ids = [state.partner && state.partner.uid, state.uid].filter(Boolean);
+    if (!ids.some(function (i) { return av[i]; })) { host.innerHTML = ''; return; }
+    host.innerHTML = ids.map(function (i) {
+      return av[i] ? '<span class="hdr-av__i" data-av="' + esc(av[i]) + '"></span>' : '';
+    }).join('');
+    Array.prototype.forEach.call(host.querySelectorAll('[data-av]'), function (sp) {
+      mediaUrl(sp.dataset.av).then(function (u) { if (u) sp.style.backgroundImage = 'url(' + u + ')'; });
+    });
+  }
   function paintSuggestions() {
     var host = document.getElementById('sugg');
     if (!host) return;
@@ -2255,6 +2270,11 @@
     h += '<div class="card"><p class="card__t">لحظات محفوظة</p>' + (moments.length ? moments.slice(-5).map(function (w) { return '<div class="lbx__cm">' + esc(w.t) + ' — ' + esc(w.d) + '</div>'; }).join('') : '<p class="q__s">لسه مفيش لحظات</p>') + '<button class="add" id="us-mom" style="margin-top:8px">احفظ لحظة</button></div>';
     h += '<div class="card"><p class="card__t">صورة عشوائية</p><p class="q__s">من ذكرياتكم</p><button class="add" id="us-rand" style="margin-top:8px">هات صورة</button></div>';
     h += '<div class="card"><p class="card__t">حاجات ذكية</p><p class="q__s">هدية، خروجة، سؤال قبل النوم، تصدير.</p><button class="add" id="us-smart" style="margin-top:8px">افتح</button></div>';
+    var av = (state.kv.avatars && state.kv.avatars.map) || {};
+    h += '<div class="card"><p class="card__t">صورتكم</p><div style="display:flex;gap:14px;align-items:center;margin-top:8px">' +
+      '<div style="text-align:center"><div id="av-me" style="width:64px;height:64px;border-radius:50%;background:#f2e4e7;overflow:hidden;display:grid;place-items:center">' + (av[state.uid] ? '<img id="av-me-i" style="width:100%;height:100%;object-fit:cover" />' : '<span style="font-size:22px">🙂</span>') + '</div><p class="q__s" style="margin-top:6px">' + esc((state.me && state.me.name) || 'أنا') + '</p></div>' +
+      '<div style="text-align:center"><div id="av-p" style="width:64px;height:64px;border-radius:50%;background:#f2e4e7;overflow:hidden;display:grid;place-items:center">' + ((state.partner && av[state.partner.uid]) ? '<img id="av-p-i" style="width:100%;height:100%;object-fit:cover" />' : '<span style="font-size:22px">🙂</span>') + '</div><p class="q__s" style="margin-top:6px">' + esc((state.partner && state.partner.name) || 'التاني') + '</p></div>' +
+      '</div><button class="add" id="us-avatar" style="margin-top:10px">غيّر صورتي</button></div>';
     h += '<div class="card"><p class="card__t">تلخيص المحادثة</p><p class="q__s">' + esc(digest()) + '</p></div>';
     var remind = (state.kv.remind && state.kv.remind.list) || [];
     h += '<div class="card"><p class="card__t">فكرني أقولها</p>' + (remind.length ? remind.map(function (w) { return '<div class="lbx__cm">• ' + esc(w) + '</div>'; }).join('') : '<p class="q__s">مفيش حاجة مستنية</p>') + '<button class="add" id="us-remind" style="margin-top:8px">ضيف حاجة</button></div>';
@@ -2318,6 +2338,27 @@
         if (await setKv('songs', { list: arr3 })) renderUs();
       };
     });
+    $('#us-avatar').onclick = function () {
+      var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+      f.onchange = async function () {
+        var file = f.files && f.files[0]; if (!file) return;
+        toast('بنرفع…');
+        try {
+          var img = new Image(), u = URL.createObjectURL(file);
+          await new Promise(function (res, rej) { img.onload = res; img.onerror = rej; img.src = u; });
+          var sc = Math.min(1, 256 / Math.max(img.width, img.height));
+          var cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(u);
+          var blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.8); });
+          var pth = await uploadBlob(blob, 'jpg', 'image/jpeg');
+          var map = Object.assign({}, (state.kv.avatars && state.kv.avatars.map) || {});
+          map[state.uid] = pth;
+          if (await setKv('avatars', { map: map })) { renderUs(); paintAvatars(); toast('اتغيرت'); }
+        } catch (e) { console.error(e); toast('مش عارفة أرفعها'); }
+      };
+      f.click();
+    };
     $('#us-smart').onclick = function () { openSmart(); };
     $('#us-remind').onclick = async function () { var v = await askText('حاجة عايز تقولها', ''); if (!v || !v.trim()) return; var l = ((state.kv.remind && state.kv.remind.list) || []).concat([v.trim().slice(0, 90)]); if (await setKv('remind', { list: l })) renderUs(); };
     $('#us-wish').onclick = async function () { var v = await askText('أمنية', ''); if (!v || !v.trim()) return; var l = ((state.kv.wish && state.kv.wish.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('wish', { list: l })) renderUs(); };
