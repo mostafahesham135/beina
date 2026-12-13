@@ -357,6 +357,13 @@
     state.me = mem.data.filter(function (m) { return m.uid === state.uid; })[0] || { name: '' };
     state.partner = mem.data.filter(function (m) { return m.uid !== state.uid; })[0] || null;
     try {
+      var seen = localStorage.getItem('seen_partner');
+      if (state.partner && seen && seen !== state.partner.uid) {
+        await sb.from('messages').insert({ room: state.room, sender: state.partner.uid, sender_name: state.partner.name || '', kind: 'note', body: (state.partner.name || 'التاني') + ' دخل من جهاز جديد' });
+      }
+      if (state.partner) localStorage.setItem('seen_partner', state.partner.uid);
+    } catch (e) {}
+    try {
       var at = localStorage.getItem('adm_token');
       if (at) { var ac = await sb.rpc('admin_check', { p_token: at }); if (ac.data === true) state.adminToken = at; }
     } catch (e) {}
@@ -366,6 +373,14 @@
     var st = await sb.from('story').select('data').eq('room', state.room).maybeSingle();
     state.story = (st.data && st.data.data) || null;
     try { var kvr = await sb.from('room_kv').select('key,value').eq('room', state.room); (kvr.data || []).forEach(function (r) { state.kv[r.key] = r.value; }); } catch (e) {}
+    var srvEpoch = (state.kv.epoch && state.kv.epoch.n) || 0;
+    var myEpoch = parseInt(localStorage.getItem('my_epoch') || '0', 10);
+    if (myEpoch && srvEpoch !== myEpoch) {
+      try { await sb.auth.signOut(); } catch (e) {}
+      localStorage.removeItem('my_epoch');
+      return showGate();
+    }
+    if (!myEpoch) localStorage.setItem('my_epoch', String(srvEpoch));
     if (!state.story || !hasStory(state.story)) { openBuilder('wizard'); }
     renderStory();
     await loadMsgs();
@@ -1883,12 +1898,19 @@
       '<div class="card"><p class="card__t">نسخة احتياطية مشفرة</p><p class="q__s">ملف فيه رسايلكم وذكرياتكم، متقفل بكلمة سر انت بتكتبها. من غيرها مفيش حد يفتحه.</p>' +
       '<button class="add" id="pv-backup" style="margin-top:8px">نزّل النسخة</button></div>' +
       '<div class="card"><p class="card__t">مين يقدر يدخل</p><p class="q__s">الغرفة دي مقفولة على مقعدين بالظبط، ومحدش يدخل غير بالكود اللي انت بتبعته.</p></div>' +
+      '<div class="card"><p class="card__t">اخرج من كل الأجهزة</p><p class="q__s">أي جهاز تاني فاتح الغرفة هيطلع بره، وهتحتاج الكود تاني.</p>' +
+      '<button class="add" id="pv-out" style="margin-top:8px">اطلع من الباقي</button></div>' +
       '<div class="card"><p class="card__t">الشكل</p><p class="q__s">ألوان، خط، وحجم الخط.</p><button class="add" id="pv-look" style="margin-top:8px">افتح الشكل</button></div>' +
       '<div class="card"><p class="card__t">امسح كل حاجة</p><p class="q__s">بيمسح الرسايل والصور والحكاية من الغرفة نهائي. مش بيتمسح حاجة من على جهازك.</p>' +
       '<button class="add" id="pv-wipe" style="margin-top:8px;background:#fbe3e6">امسح كل حاجة</button></div>';
     b.querySelector('#pv-lock').onclick = async function () {
       if (on) { localStorage.removeItem('app_lock'); localStorage.removeItem('app_lock_id'); toast('اتشال القفل'); sh.remove(); }
       else if (await enableLock()) sh.remove();
+    };
+    b.querySelector('#pv-out').onclick = async function () {
+      var cur = (state.kv.epoch && state.kv.epoch.n) || 0;
+      var ok = await setKv('epoch', { n: cur + 1 });
+      if (ok) { localStorage.setItem('my_epoch', String(cur + 1)); toast('الأجهزة التانية هتطلع'); sh.remove(); }
     };
     b.querySelector('#pv-look').onclick = function () { sh.remove(); openLook(); };
     b.querySelector('#pv-backup').onclick = function () { encryptedBackup(); };
