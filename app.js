@@ -176,6 +176,12 @@
             if (!take) { msg.textContent = ''; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
             r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick, p_force: true });
           }
+          if (r.data === 'pin') {
+            var pin = await askPin(pick);
+            if (!pin) { msg.textContent = ''; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
+            r = await sb.rpc('join_room', { p_code: gateCode, p_pick: pick, p_force: true, p_pin: pin });
+            if (r.data === 'pin') { msg.textContent = 'الرقم مش صح'; $$('.role__b', h).forEach(function (x) { x.disabled = false; }); return; }
+          }
           var map = { bad: 'الكود مش صح', revoked: 'الكود ده اتقفل', full: 'المكان ده كامل', bad_pick: 'اختار من الاسمين', taken: 'الاسم ده اتاخد — انت التاني', no_auth: 'جرّب تاني' };
           if (r.data !== 'ok' && r.data !== 'already') {
             msg.textContent = map[r.data] || 'حصلت مشكلة';
@@ -199,6 +205,17 @@
         '<div class="act"><button class="act__b" id="seat-yes">خده</button><button class="act__b" id="seat-no">لأ</button></div></div>');
       m.querySelector('#seat-yes').onclick = function () { m.remove(); resolve(true); };
       m.querySelector('#seat-no').onclick = function () { m.remove(); resolve(false); };
+    });
+  }
+  function askPin(name) {
+    return new Promise(function (resolve) {
+      var m = modal('<div class="modal__card"><p>المقعد ده مقفول بـ٤ أرقام.<br>اكتب رقم ' + esc(name) + ' اللي حطّته لما قفلت مقعدها.</p>' +
+        '<input type="tel" id="pin-in" inputmode="numeric" maxlength="4" placeholder="٤ أرقام" style="width:100%;text-align:center;letter-spacing:8px;font-size:20px;padding:12px;border-radius:14px;border:1px solid #eadfe0;margin:6px 0 12px" />' +
+        '<div class="act"><button class="act__b" id="pin-ok">تمام</button><button class="act__b" id="pin-no">لأ</button></div></div>');
+      var inp = m.querySelector('#pin-in');
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+      m.querySelector('#pin-ok').onclick = function () { var v = (inp.value || '').trim(); m.remove(); resolve(/^[0-9]{4}$/.test(v) ? v : null); };
+      m.querySelector('#pin-no').onclick = function () { m.remove(); resolve(null); };
     });
   }
   function gateMsg(t) { var m = document.getElementById('g-msg'); if (m) m.textContent = t || ''; }
@@ -336,11 +353,14 @@
   }
   function renderMsgs() {
     var box = $('#msgs'); box.innerHTML = '';
+    var q = (state.searchQ || '').trim();
+    var list = q ? state.msgs.filter(function (m) { return (m.body || '').indexOf(q) >= 0; }) : state.msgs;
+    if (q && !list.length) { box.innerHTML = '<div class="empty"><b>مفيش رسالة فيها «' + esc(q) + '»</b>جرّب كلمة تانية.</div>'; return; }
     if (!state.msgs.length) { box.innerHTML = '<div class="empty"><b>لسه مفيش كلام</b>ابعت أول كلمة… هي هتيجي هنا على طول.</div>'; return; }
     var last = '';
-    state.msgs.forEach(function (m) {
+    list.forEach(function (m) {
       var d = new Date(m.created_at), k = dayKey(d);
-      if (k !== last) { last = k; var s = document.createElement('div'); s.className = 'day'; s.textContent = dayLabel(d); box.appendChild(s); }
+      if (!q && k !== last) { last = k; var s = document.createElement('div'); s.className = 'day'; s.textContent = dayLabel(d); box.appendChild(s); }
       box.appendChild(bubble(m));
     });
   }
@@ -891,6 +911,34 @@
     var mo = modal('<div class="modal__card"><p style="font-size:13.5px;font-family:var(--text);color:var(--ink2)">' + esc(String(text).slice(0, 90)) + '</p>' +
       '<div class="act"><button class="act__b" data-a="reply">رد</button><button class="act__b" data-a="love">' + (m.reaction ? 'شيل القلب' : '♥') + '</button></div>' +
       '<button class="modal__close">قفل</button></div>');
+    var mine = m.sender === state.uid;
+    var acts = mo.querySelector('.act');
+    if (mine && m.kind === 'text') {
+      var eb = document.createElement('button'); eb.className = 'act__b'; eb.textContent = 'تعديل';
+      eb.onclick = async function () {
+        var v = prompt('عدّل الرسالة', m.body || '');
+        mo.remove();
+        if (v === null) return;
+        v = v.trim(); if (!v) return;
+        var r = await sb.from('messages').update({ body: v, edited_at: new Date().toISOString() }).eq('id', m.id);
+        if (r.error) return toast('مش عارفة أعدّلها');
+        m.body = v; m.edited_at = new Date().toISOString();
+        var el = document.querySelector('.b[data-id="' + m.id + '"]'); if (el) el.replaceWith(bubble(m));
+        toast('اتعدلت');
+      };
+      acts.appendChild(eb);
+      var db = document.createElement('button'); db.className = 'act__b'; db.textContent = 'امسح';
+      db.onclick = async function () {
+        mo.remove();
+        if (!confirm('تمسح الرسالة دي عندك وعندها؟')) return;
+        var r = await sb.from('messages').delete().eq('id', m.id);
+        if (r.error) return toast('مش عارفة أمسحها');
+        state.msgs = state.msgs.filter(function (x) { return x.id !== m.id; });
+        var el = document.querySelector('.b[data-id="' + m.id + '"]'); if (el) el.remove();
+        toast('اتمسحت');
+      };
+      acts.appendChild(db);
+    }
     mo.querySelector('[data-a="reply"]').onclick = function () { setReply(m); mo.remove(); };
     mo.querySelector('[data-a="love"]').onclick = async function () {
       var em = m.reaction ? '' : '❤️';
@@ -1175,6 +1223,25 @@
     if (a) a.onclick = function () { switchTab('mem'); };
   }
 
+
+  function mountSearch() {
+    if (document.getElementById('searchbar')) return;
+    var top = document.querySelector('#scr-chat .top');
+    if (!top || !top.parentNode) return;
+    var bar = document.createElement('div');
+    bar.id = 'searchbar'; bar.className = 'searchbar'; bar.style.display = 'none';
+    bar.innerHTML = '<input id="search-in" type="text" placeholder="دوّر في الكلام…" /><button id="search-x">×</button>';
+    top.parentNode.insertBefore(bar, top.nextSibling);
+    document.getElementById('search-in').oninput = function () {
+      state.searchQ = this.value;
+      renderMsgs();
+    };
+    document.getElementById('search-x').onclick = function () {
+      state.searchQ = ''; bar.style.display = 'none';
+      document.getElementById('search-in').value = '';
+      renderMsgs();
+    };
+  }
   /* ================= PUSH ================= */
   var VPUB = 'BJlTF1qGGOGT0xxL4xbD8JXbXC33zBXtJcruuOJ68e79HqGCJ0KiqXskNkNd-PP6sANP7-wiN9KXDuKn89lLWmw';
   function urlB64ToU8(base64) {
@@ -1199,6 +1266,34 @@
       toast('الإشعارات اتفعلت ♥');
     } catch (e) { console.error(e); toast('مش قادرة أفعّل الإشعارات'); }
   }
+  var lockBtn = document.getElementById('btn-lock');
+  if (lockBtn) lockBtn.onclick = async function () {
+    var st = await sb.rpc('my_pin_state');
+    var on = st.data === true;
+    var m = modal('<div class="modal__card"><p>' + (on ? 'مقعدك مقفول بـ٤ أرقام. لو حد معاه الكود حاول ياخده من جهاز تاني، مش هيعرف من غير الرقم.' : 'تقفل مقعدك بـ٤ أرقام؟ لو حد معاه الكود حاول ياخده من جهاز تاني، هيحتاج الرقم. من غير الرقم الكود لوحده كفاية.') + '</p>' +
+      '<input type="tel" id="lk-in" inputmode="numeric" maxlength="4" placeholder="٤ أرقام" style="width:100%;text-align:center;letter-spacing:8px;font-size:20px;padding:12px;border-radius:14px;border:1px solid #eadfe0;margin:6px 0 12px" />' +
+      '<div class="act"><button class="act__b" id="lk-save">' + (on ? 'غيّر الرقم' : 'فعّل القفل') + '</button>' + (on ? '<button class="act__b" id="lk-off">شيل القفل</button>' : '') + '<button class="act__b" id="lk-x">بعدين</button></div></div>');
+    var inp = m.querySelector('#lk-in');
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+    m.querySelector('#lk-x').onclick = function () { m.remove(); };
+    if (on) m.querySelector('#lk-off').onclick = async function () {
+      m.remove(); var r = await sb.rpc('set_my_pin', { p_pin: '' }); toast(r.data === 'off' ? 'اتشال القفل' : 'حصلت مشكلة');
+    };
+    m.querySelector('#lk-save').onclick = async function () {
+      var v = (inp.value || '').trim();
+      if (!/^[0-9]{4}$/.test(v)) return toast('اكتب ٤ أرقام');
+      m.remove();
+      var r = await sb.rpc('set_my_pin', { p_pin: v });
+      toast(r.data === 'ok' ? 'مقعدك اتقفل' : 'حصلت مشكلة');
+    };
+  };
+  var searchBtn = document.getElementById('btn-search');
+  if (searchBtn) searchBtn.onclick = function () {
+    mountSearch();
+    var b = document.getElementById('searchbar');
+    b.style.display = b.style.display === 'none' ? 'flex' : 'none';
+    if (b.style.display === 'flex') document.getElementById('search-in').focus();
+  };
   var bellEl = document.getElementById('btn-bell');
   if (bellEl) bellEl.onclick = function () { if (state.room) enablePush(); else toast('ادخل الأول'); };
   if ('serviceWorker' in navigator) {
