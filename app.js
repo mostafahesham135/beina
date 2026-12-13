@@ -292,7 +292,7 @@
     await loadMsgs();
     subscribe(); joinPresence(); initMusic();
     pingRead();
-    setTimeout(function () { if (!deferredPrompt) showInstall('howto'); }, 4500);
+    setTimeout(showInstall, 1200);
     setInterval(pollChat, 3500);
     pollChat();
     window.addEventListener('online', function () { flushOutbox(); loadMsgs(); });
@@ -1158,36 +1158,35 @@
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
-    showInstall('btn');
+    showInstall();
   });
-  window.addEventListener('appinstalled', function () { localStorage.setItem('inst_off', '1'); var b = document.getElementById('inst'); if (b) b.remove(); });
+  window.addEventListener('appinstalled', function () {
+    localStorage.setItem('inst_off', '1');
+    var b = document.getElementById('instbar'); if (b) b.remove();
+  });
   function isStandalone() {
     try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; }
   }
-  function showInstall(mode) {
-    if (localStorage.getItem('inst_off') === '1' || document.getElementById('inst') || isStandalone()) return;
+  function showInstall() {
+    if (isStandalone() || document.getElementById('instbar')) return;
     var appEl = document.getElementById('app');
     if (!appEl || appEl.hidden) return;
-    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     var bar = document.createElement('div');
-    bar.id = 'inst'; bar.className = 'inst';
-    var txt = mode === 'btn'
-      ? 'خلّي بينا على الشاشة الرئيسية — تفتحها من غير متصفح.'
-      : isIOS
-        ? 'تثبيت: دوس زر المشاركة تحت ← «إضافة إلى الشاشة الرئيسية».'
-        : 'تثبيت: من قايمة المتصفح ← «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية».';
-    bar.innerHTML = '<div class="inst__c"><p class="inst__t">' + esc(txt) + '</p>' +
-      (mode === 'btn' ? '<button class="inst__b">ثبّت</button>' : '') +
-      '<button class="inst__x" aria-label="قفل">×</button></div>';
+    bar.id = 'instbar'; bar.className = 'instbar';
+    bar.innerHTML = '<button class="instbar__b">ثبّت الأبليكيشن على الشاشة الرئيسية</button>';
     document.body.appendChild(bar);
-    bar.querySelector('.inst__x').onclick = function () { localStorage.setItem('inst_off', '1'); bar.remove(); };
-    var b = bar.querySelector('.inst__b');
-    if (b) b.onclick = async function () {
-      bar.remove();
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      try { await deferredPrompt.userChoice; } catch (e) {}
-      deferredPrompt = null;
+    bar.querySelector('.instbar__b').onclick = async function () {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        try { await deferredPrompt.userChoice; } catch (e) {}
+        deferredPrompt = null;
+        return;
+      }
+      var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      var line = isIOS
+        ? 'من زر المشاركة تحت (المربع اللي فيه سهم) ← اختار «إضافة إلى الشاشة الرئيسية» ← إضافة.'
+        : 'من قايمة المتصفح (⋮) فوق ← اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+      modal('<div class="modal__card"><p style="font-size:14px;font-family:var(--text);line-height:2">' + esc(line) + '</p><button class="modal__close">تمام</button></div>');
     };
   }
   /* ================= TABS ================= */
