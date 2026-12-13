@@ -2255,6 +2255,13 @@
     h += '<div class="card"><p class="card__t">لحظات محفوظة</p>' + (moments.length ? moments.slice(-5).map(function (w) { return '<div class="lbx__cm">' + esc(w.t) + ' — ' + esc(w.d) + '</div>'; }).join('') : '<p class="q__s">لسه مفيش لحظات</p>') + '<button class="add" id="us-mom" style="margin-top:8px">احفظ لحظة</button></div>';
     h += '<div class="card"><p class="card__t">صورة عشوائية</p><p class="q__s">من ذكرياتكم</p><button class="add" id="us-rand" style="margin-top:8px">هات صورة</button></div>';
     h += '<div class="card"><p class="card__t">حاجات ذكية</p><p class="q__s">هدية، خروجة، سؤال قبل النوم، تصدير.</p><button class="add" id="us-smart" style="margin-top:8px">افتح</button></div>';
+    h += '<div class="card"><p class="card__t">تلخيص المحادثة</p><p class="q__s">' + esc(digest()) + '</p></div>';
+    var remind = (state.kv.remind && state.kv.remind.list) || [];
+    h += '<div class="card"><p class="card__t">فكرني أقولها</p>' + (remind.length ? remind.map(function (w) { return '<div class="lbx__cm">• ' + esc(w) + '</div>'; }).join('') : '<p class="q__s">مفيش حاجة مستنية</p>') + '<button class="add" id="us-remind" style="margin-top:8px">ضيف حاجة</button></div>';
+    var songsM = (state.kv.songs && state.kv.songs.list) || [];
+    var songOfMonth = songsM.length ? songsM[new Date().getMonth() % songsM.length] : null;
+    h += '<div class="card"><p class="card__t">أغنية الشهر</p><p class="q__s">' + (songOfMonth ? esc(songOfMonth) : 'ضيف أغاني في «أغانينا» وهختار واحدة كل شهر') + '</p>' +
+      (songOfMonth ? '<a class="add" style="margin-top:8px;display:inline-block;text-decoration:none" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(songOfMonth) + '" target="_blank" rel="noopener">اسمعها</a>' : '') + '</div>';
     h += '<div class="card"><p class="card__t">تقرير الأسبوع</p><p class="q__s">' +
       nf.format(wkMsgs) + ' رسالة و ' + nf.format(wkMedia) + ' صورة وصوت الأسبوع ده</p></div>';
     box.innerHTML = h;
@@ -2312,6 +2319,7 @@
       };
     });
     $('#us-smart').onclick = function () { openSmart(); };
+    $('#us-remind').onclick = async function () { var v = await askText('حاجة عايز تقولها', ''); if (!v || !v.trim()) return; var l = ((state.kv.remind && state.kv.remind.list) || []).concat([v.trim().slice(0, 90)]); if (await setKv('remind', { list: l })) renderUs(); };
     $('#us-wish').onclick = async function () { var v = await askText('أمنية', ''); if (!v || !v.trim()) return; var l = ((state.kv.wish && state.kv.wish.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('wish', { list: l })) renderUs(); };
     $('#us-todo').onclick = async function () { var v = await askText('حاجة نعملها مع بعض', ''); if (!v || !v.trim()) return; var l = ((state.kv.todo && state.kv.todo.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('todo', { list: l })) renderUs(); };
     $('#us-place').onclick = async function () { var v = await askText('اسم المكان', ''); if (!v || !v.trim()) return; var l = ((state.kv.places && state.kv.places.list) || []).concat([v.trim().slice(0, 80)]); if (await setKv('places', { list: l })) renderUs(); };
