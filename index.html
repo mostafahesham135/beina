@@ -280,6 +280,13 @@ input,textarea{font:inherit;color:inherit}
 </section>
 
 <div id="app" hidden>
+  <main class="screen" id="scr-us" hidden>
+    <header class="top">
+      <div class="top__title">بينا</div>
+    </header>
+    <div class="mem" id="us"></div>
+  </main>
+
   <main class="screen" id="scr-chat">
     <header class="top">
       <div>
@@ -337,6 +344,10 @@ input,textarea{font:inherit;color:inherit}
   </main>
 
   <nav class="tabs">
+    <button id="tab-us">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-6.6-4.1-8.3-7.9A4.7 4.7 0 0 1 12 7.6a4.7 4.7 0 0 1 8.3 5c-1.7 3.8-8.3 7.9-8.3 7.9z"/><path d="M8.6 12.6h2l1-1.8 1.3 3 1-1.2h1.9"/></svg>
+      بينا
+    </button>
     <button id="tab-chat" class="on">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
       الكلام
@@ -354,6 +365,6 @@ input,textarea{font:inherit;color:inherit}
 
 <div id="modal-host"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
