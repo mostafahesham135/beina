@@ -121,8 +121,7 @@
   function applyAdv() {
     var box = document.getElementById('more'); if (!box) return;
     var on = advOn();
-    Array.prototype.forEach.call(box.children, function (el) {
-      if (!el.classList || !el.classList.contains('f2grp')) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.f2grp'), function (el) {
       var hide = !on && ADV.indexOf((el.textContent || '').trim()) >= 0;
       el.style.display = hide ? 'none' : '';
       var nx = el.nextElementSibling;
