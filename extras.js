@@ -2285,4 +2285,266 @@
     });
   });
 
+
+  /* ================= الخصوصية والأمان ================= */
+  function devId() {
+    var d = ls('devid', '');
+    if (!d) { d = 'd' + Math.random().toString(36).slice(2, 9); lss('devid', d); }
+    return d;
+  }
+  function devName() {
+    var ua = navigator.userAgent || '';
+    var p = /iPhone/.test(ua) ? 'آيفون' : /iPad/.test(ua) ? 'آيباد' : /Android/.test(ua) ? 'أندرويد' : /Mac/.test(ua) ? 'ماك' : /Windows/.test(ua) ? 'ويندوز' : 'جهاز';
+    var b = /Chrome/.test(ua) ? 'كروم' : /Safari/.test(ua) ? 'سفاري' : /Firefox/.test(ua) ? 'فايرفوكس' : '';
+    return (p + (b ? ' · ' + b : '')).slice(0, 40);
+  }
+  function devices() { return (S.kv && S.kv.devices && S.kv.devices.list) || []; }
+  function regDevice() {
+    var id = devId(), list = devices().slice();
+    var cur = list.filter(function (x) { return x.id === id; })[0];
+    if (cur) { cur.at = new Date().toISOString(); cur.name = devName(); }
+    else list.push({ id: id, name: devName(), at: new Date().toISOString(), who: (S.me && S.me.name) || '' });
+    setKv('devices', { list: list.slice(-12) });
+  }
+  function lockPin() { return ls('lockpin', ''); }
+  function lockScreenNow() {
+    if (!lockPin()) return;
+    if (document.getElementById('b2lock')) return;
+    var d = document.createElement('div');
+    d.id = 'b2lock';
+    d.style.cssText = 'position:fixed;inset:0;z-index:90;background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center';
+    d.innerHTML = '<div style="font-family:var(--disp);font-size:26px;color:var(--rose2)">بينا مقفول 🔒</div>' +
+      '<input id="b2lock-in" type="password" inputmode="numeric" placeholder="الكلمة" style="width:200px;text-align:center;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:18px" />' +
+      '<button class="add" id="b2lock-go">افتح</button><p id="b2lock-msg" style="color:var(--rose2);font-size:12px"></p>';
+    document.body.appendChild(d);
+    d.querySelector('#b2lock-go').onclick = function () {
+      if (d.querySelector('#b2lock-in').value === lockPin()) d.remove();
+      else d.querySelector('#b2lock-msg').textContent = 'الكلمة غلط';
+    };
+  }
+  function logEv(t) {
+    var l = (S.kv && S.kv.log && S.kv.log.list) || [];
+    l.push({ t: t, at: new Date().toISOString(), d: devId(), n: devName() });
+    setKv('log', { list: l.slice(-50) });
+  }
+
+  /* ================= 161 قفل الغرفة بكلمة ================= */
+  reg(161, 'قفل الغرفة بكلمة', 'الخصوصية والأمان', function () {
+    var s = sheet('قفل الغرفة بكلمة', 'كلمة تمنع فتح الأبلكيشن على الجهاز ده');
+    function paint() {
+      var on = !!lockPin();
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (on ? 'مقفول بكلمة' : 'مفيش قفل') + '</p>' +
+        '<p class="q__s">' + (on ? 'لما تفتح الأبلكيشن هيتطلب الكلمة.' : 'أي حد يفتح الموبايل هيلاقي الأبلكيشن مفتوح.') + '</p>' +
+        '<div class="act"><button class="act__b" id="lk-set">' + (on ? 'غيّر الكلمة' : 'حط كلمة') + '</button>' + (on ? '<button class="act__b" id="lk-off">شيل القفل</button>' : '') + '</div>' +
+        '<p class="f2hint">القفل ده على الجهاز ده. مش بيغيّر كود الغرفة ولا بيمنع الدخول من جهاز تاني.</p></div>';
+      s.body.querySelector('#lk-set').onclick = function () {
+        ask('كلمة القفل (٤ أرقام على الأقل)', '').then(function (v) {
+          if (!v || v.trim().length < 4) return toast('قصيرة أوي');
+          lss('lockpin', v.trim());
+          logEv('كلمة قفل الأبلكيشن اتغيرت');
+          paint(); toast('اتظبطت');
+        });
+      };
+      var off = s.body.querySelector('#lk-off');
+      if (off) off.onclick = function () { lss('lockpin', ''); logEv('قفل الأبلكيشن اتشال'); paint(); toast('اتشال'); };
+    }
+    paint();
+  });
+
+  /* ================= 162 جهاز موثوق ================= */
+  reg(162, 'جهاز موثوق', 'الخصوصية والأمان', function () {
+    var s = sheet('جهاز موثوق', 'حدد الأجهزة اللي بتفتح عليها');
+    function paint() {
+      var list = devices();
+      var trusted = ls('trusted', []);
+      s.body.innerHTML = '<div class="card"><p class="card__t">الأجهزة</p>' +
+        (list.length ? list.map(function (d) {
+          var t = trusted.indexOf(d.id) >= 0;
+          return '<div class="f2row"><span class="f2row__b" style="white-space:normal">' + esc(d.name) + (d.id === devId() ? ' (ده جهازك)' : '') +
+            '<br><span style="color:var(--ink2);font-size:10.5px">' + esc(d.who || '') + ' · ' + esc(ago(d.at)) + ' · ' + (t ? 'موثوق' : 'مش موثوق') + '</span></span>' +
+            '<button class="f2row__x" data-td="' + esc(d.id) + '" style="font-size:11px">' + (t ? '✓' : '؟') + '</button></div>';
+        }).join('') : '<p class="q__s">لسه مفيش أجهزة مسجلة</p>') +
+        '<p class="f2hint">الموثوق ده علامة على الجهاز نفسه (بتتخزن عليه). مفيش سيرفر بيطرد جهاز تاني.</p></div>';
+      $$('[data-td]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var t = ls('trusted', []);
+          var i = t.indexOf(b.dataset.td);
+          if (i >= 0) t.splice(i, 1); else t.push(b.dataset.td);
+          lss('trusted', t);
+          paint();
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 163 سجل دخول ================= */
+  reg(163, 'سجل دخول', 'الخصوصية والأمان', function () {
+    var s = sheet('سجل دخول', 'آخر مرات فتح الأبلكيشن');
+    var l = ((S.kv && S.kv.log && S.kv.log.list) || []).slice().reverse();
+    s.body.innerHTML = '<div class="card"><p class="card__t">' + nf.format(l.length) + ' حدث</p>' +
+      (l.length ? l.slice(0, 40).map(function (x) {
+        return '<div class="nrow"><div class="nrow__t">' + esc(x.t) + '</div><div class="nrow__m">' + esc(x.n || '') + ' · ' + esc(new Date(x.at).toLocaleString('ar-EG')) + '</div></div>';
+      }).join('') : '<p class="q__s">مفيش أحداث لسه</p>') + '</div>';
+  });
+
+  /* ================= 164 تنبيه سكرين شوت ================= */
+  reg(164, 'تنبيه سكرين شوت', 'الخصوصية والأمان', function () {
+    var s = sheet('تنبيه سكرين شوت', 'حماية من النظر على الشاشة');
+    function paint() {
+      var on = ls('peek', 1);
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (on ? 'شغال' : 'مقفول') + '</p>' +
+        '<p class="q__s">' + (on ? 'لما تسيب الأبلكيشن أو تروح لتطبيق تاني، الكلام بيتغطى ويرجع لما ترجع.' : 'الكلام بيفضل ظاهر.') + '</p>' +
+        '<button class="add" id="pk">' + (on ? 'اقفله' : 'شغّله') + '</button>' +
+        '<p class="f2hint">ده أقرب حاجة ممكنة: الويب مش بيقدر يعرف إن حد عمل سكرين شوت فعلاً. اللي بنعمله إننا بنغطي الشاشة لما تسيبها.</p></div>';
+      s.body.querySelector('#pk').onclick = function () { lss('peek', on ? 0 : 1); paint(); toast(on ? 'اتقفل' : 'اتشغل'); };
+    }
+    paint();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!ls('peek', 1)) return;
+    var box = document.getElementById('msgs');
+    if (!box) return;
+    if (document.hidden) { box.style.filter = 'blur(14px)'; }
+    else { box.style.filter = ''; }
+  });
+
+  /* ================= 165 وضع التخفي ================= */
+  reg(165, 'وضع التخفي', 'الخصوصية والأمان', function () {
+    var s = sheet('وضع التخفي', 'مفيش نص رسايل ظاهر في المقدمة');
+    function paint() {
+      var on = ls('stealth', 0);
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (on ? 'شغال' : 'مقفول') + '</p>' +
+        '<p class="q__s">' + (on ? 'آخر رسالة في الهيدر بتتشال، والإشعارات جوه الأبلكيشن بتقول «رسالة جديدة» بدل النص.' : 'النص بيظهر عادي.') + '</p>' +
+        '<button class="add" id="st2">' + (on ? 'اقفله' : 'شغّله') + '</button>' +
+        '<p class="f2hint">الإشعار اللي جاي من السيرفر على شاشة الموبايل نصه بيتحدد وقت الإرسال، فمش بيتأثر بالوضع ده.</p></div>';
+      s.body.querySelector('#st2').onclick = function () {
+        lss('stealth', on ? 0 : 1);
+        var sub = document.getElementById('top-sub');
+        if (sub && on) { /* رجّع الهيدر عادي */ }
+        paint(); toast(on ? 'اتقفل' : 'اتشغل');
+      };
+    }
+    paint();
+  });
+
+  /* ================= 166 حذف الحساب ================= */
+  reg(166, 'حذف الحساب', 'الخصوصية والأمان', function () {
+    var s = sheet('حذف بياناتي', 'اللي على الجهاز ده بس');
+    s.body.innerHTML = '<div class="card"><p class="card__t">مسح من الجهاز</p>' +
+      '<p class="q__s">بيمسح الكاش والمسودات والإعدادات من المتصفح ده، وبيسجّل خروج من المقعد. الرسايل نفسها بتفضل في الغرفة.</p>' +
+      '<button class="add" id="ac-clear" style="background:#fdeaea;color:#b34242">امسح بياناتي من الجهاز</button>' +
+      '<p class="f2hint">حذف الغرفة نفسها وكل رسايلها مش من هنا — ده من لوحة صاحب الكود. مش عملناه بزرار هنا عن قصد، عشان ضغطة غلط متضيّعش كلامكم.</p></div>';
+    s.body.querySelector('#ac-clear').onclick = function () {
+      askYes('هيتشال كل حاجة على الجهاز ده وترجع لشاشة الكود. متأكد؟', 'امسح').then(function (ok) {
+        if (!ok) return;
+        try {
+          Object.keys(localStorage).forEach(function (k) { if (k.indexOf('sb-') === 0 || k.indexOf('b2_') === 0 || k === 'my_epoch' || k === 'seen_partner') localStorage.removeItem(k); });
+        } catch (e) {}
+        try { S.sb.auth.signOut(); } catch (e) {}
+        setTimeout(function () { location.reload(); }, 400);
+      });
+    };
+  });
+
+  /* ================= 167 تصدير بياناتي ================= */
+  reg(167, 'تصدير بياناتي', 'الخصوصية والأمان', function () {
+    var s = sheet('تصدير بياناتي', 'ملف JSON فيه كلامكم');
+    s.body.innerHTML = '<div class="card"><p class="card__t">التصدير</p>' +
+      '<p class="q__s">بينزّل ملف فيه كل الرسايل (نص، تاريخ، مين بعت) وبيانات الغرفة.</p>' +
+      '<button class="add" id="ex2-go">نزّل الملف</button><p class="q__s" id="ex2-st" style="margin-top:8px"></p></div>';
+    s.body.querySelector('#ex2-go').onclick = function () {
+      var data = {
+        room: S.room,
+        exported_at: new Date().toISOString(),
+        me: (S.me && S.me.name) || '',
+        partner: (S.partner && S.partner.name) || '',
+        messages: S.msgs.map(function (m) {
+          return { id: m.id, at: m.created_at, from: m.sender === S.uid ? 'me' : 'partner', kind: m.kind, body: m.body || '', media: !!m.media_path, ms: m.media_ms || null };
+        }),
+        kv_keys: Object.keys(S.kv || {})
+      };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, 'beina-data-' + new Date().toISOString().slice(0, 10) + '.json');
+      s.body.querySelector('#ex2-st').textContent = 'نزل ' + data.messages.length + ' رسالة';
+    };
+  });
+
+  /* ================= 168 إشعار تغيير كلمة ================= */
+  reg(168, 'إشعار تغيير كلمة', 'الخصوصية والأمان', function () {
+    var s = sheet('إشعار تغيير كلمة', 'سجل بكلمات السر اللي اتغيرت');
+    var l = ((S.kv && S.kv.log && S.kv.log.list) || []).filter(function (x) { return (x.t || '').indexOf('كلمة') >= 0; }).reverse();
+    s.body.innerHTML = '<div class="card"><p class="card__t">' + nf.format(l.length) + ' تغيير</p>' +
+      (l.length ? l.map(function (x) { return '<div class="nrow"><div class="nrow__t">' + esc(x.t) + '</div><div class="nrow__m">' + esc(x.n || '') + ' · ' + esc(new Date(x.at).toLocaleString('ar-EG')) + '</div></div>'; }).join('') : '<p class="q__s">مفيش تغييرات مسجلة</p>') +
+      '<p class="f2hint">بيتسجل لما تغيّر قفل الأبلكيشن أو كلمة الألبوم السري.</p></div>';
+  });
+
+  /* ================= 169 الأجهزة المتصلة ================= */
+  reg(169, 'الأجهزة المتصلة', 'الخصوصية والأمان', function () {
+    var s = sheet('الأجهزة المتصلة', 'الأجهزة اللي فتحت الغرفة');
+    function paint() {
+      var list = devices().slice().reverse();
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + nf.format(list.length) + ' جهاز</p>' +
+        (list.length ? list.map(function (d) {
+          return '<div class="nrow"><div class="nrow__t">' + esc(d.name) + (d.id === devId() ? ' · ده جهازك' : '') + '</div>' +
+            '<div class="nrow__m"><span>' + esc(d.who || '') + ' · آخر فتح ' + esc(ago(d.at)) + '</span></div>' +
+            (d.id === devId() ? '' : '<div class="nrow__b"><button class="d" data-rm="' + esc(d.id) + '">شيله من القايمة</button></div>') + '</div>';
+        }).join('') : '<p class="q__s">لسه مفيش</p>') +
+        '<p class="f2hint">شيله من القايمة بينضّف القايمة بس؛ مش بيطرد الجهاز من الغرفة.</p></div>';
+      $$('[data-rm]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var cur = devices().filter(function (x) { return x.id !== b.dataset.rm; });
+          setKv('devices', { list: cur }).then(function () { paint(); toast('اتشال'); });
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 170 خروج تلقائي ================= */
+  reg(170, 'خروج تلقائي', 'الخصوصية والأمان', function () {
+    var s = sheet('خروج تلقائي', 'يقفل الشاشة لوحدها بعد فترة سكوت');
+    function paint() {
+      var m = parseInt(ls('autolock', 0), 10) || 0;
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (m ? 'بيقفل بعد ' + nf.format(m) + ' دقيقة' : 'مقفول') + '</p>' +
+        [0, 1, 5, 15].map(function (x) {
+          return '<button class="add" data-al="' + x + '" style="display:block;width:100%;text-align:right;margin-top:8px;' + (m === x ? 'background:#f5e7ea' : '') + '">' + (x ? 'بعد ' + nf.format(x) + ' دقيقة' : 'من غير قفل تلقائي') + '</button>';
+        }).join('') +
+        '<p class="f2hint">محتاج تكون ظابط كلمة قفل من 161، وإلا مفيش حاجة تتقفل.</p></div>';
+      $$('[data-al]', s.body).forEach(function (b) {
+        b.onclick = function () { lss('autolock', parseInt(b.dataset.al, 10)); paint(); toast('اتظبط'); };
+      });
+    }
+    paint();
+  });
+  var lastAct = Date.now();
+  ['touchstart', 'keydown', 'click', 'scroll'].forEach(function (ev) {
+    document.addEventListener(ev, function () { lastAct = Date.now(); }, true);
+  });
+  setInterval(function () {
+    var m = parseInt(ls('autolock', 0), 10) || 0;
+    if (!m || !lockPin()) return;
+    if (Date.now() - lastAct > m * 60000) { lastAct = Date.now(); lockScreenNow(); }
+  }, 20000);
+  setInterval(function () {
+    if (!S.ready) return;
+    if (!ls('booted', '')) { lss('booted', new Date().toISOString()); regDevice(); logEv('فتح الأبلكيشن'); }
+    if (lockPin()) lockScreenNow();
+  }, 3000);
+
+
+  /* ---------- تصدير للباقي + تحميل الملفات التانية ---------- */
+  window.B2 = { S: S, reg: reg, F2: F2, setKv: setKv, send: send, sendK: sendK, sheet: sheet, ask: ask, askYes: askYes,
+    toast: toast, ls: ls, lss: lss, who: who, txtOf: txtOf, ago: ago, dur: dur, mediaUrl: mediaUrl, photos: photos,
+    photoOnly: photoOnly, fillImgs: fillImgs, rows: rows, wire: wire, monthKey: monthKey, monthName: monthName, nf: nf,
+    esc: esc, downloadBlob: downloadBlob, canvasToBlob: canvasToBlob, loadImg: loadImg, uploadBlobToMedia: uploadBlobToMedia,
+    playTone: playTone, recAudio: recAudio, devId: devId, devName: devName, devices: devices, logEv: logEv,
+    lockPin: lockPin, lockScreenNow: lockScreenNow, openF: openF };
+  ['extras2.js', 'extras3.js'].forEach(function (f) {
+    var el = document.createElement('script');
+    el.src = f + '?v=' + Date.now();
+    el.onerror = function () { /* الملف لسه مش موجود */ };
+    document.head.appendChild(el);
+  });
+
 })();
