@@ -115,7 +115,26 @@
     ob.observe(document.body, { childList: true, subtree: true });
   }
 
+  /* ---------- ٤) ١٦٨ كان نسخة مفلترة من ١٦٣ — اتشال خلاص ---------- */
+  function removeFeature(id) {
+    var f2 = F2(), i = -1;
+    for (var k = 0; k < f2.length; k++) if (f2[k].id === id) { i = k; break; }
+    if (i >= 0) f2.splice(i, 1);
+    try { if (V.BY) delete V.BY[id]; } catch (e) {}
+    try { if (V.F) for (var j = V.F.length - 1; j >= 0; j--) if (V.F[j].id === id) V.F.splice(j, 1); } catch (e) {}
+    var el = document.querySelector('[data-f="' + id + '"]');
+    if (el) {
+      var grid = el.parentNode;
+      el.remove();
+      if (grid && !grid.children.length) grid.remove();
+    }
+    var cnt = Array.prototype.filter.call(document.querySelectorAll('#more *'), function (x) { return /حاجة جديدة/.test(x.textContent || '') && x.children.length === 0; })[0];
+    if (cnt) cnt.textContent = NF.format(F2().length) + ' حاجة جديدة';
+    try { if (V.repaint) setTimeout(V.repaint, 60); } catch (e) {}
+  }
+
   function start() {
+    removeFeature(168);
     watchShared(); paintShared();
     fixYearVideo();
     watchVoice();
