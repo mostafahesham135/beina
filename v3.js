@@ -63,46 +63,39 @@
     flush();
     applyTab();
     load(0);
-    V3.setOwn = setOwn; V3.advOn = advOn; V3.setAdv = setAdv;
+    V3.advOn = advOn; V3.setAdv = setAdv;
+    V3.isOwner = own;
 
-    /* صاحب الأبلكيشن: أول جهاز يدخل الغرفة وهي لسه فاضية. غير كده يقفل/يفتح بـ٧ دوسات على العنوان. */
-    var claimed = false;
-    (function claim() {
-      if (claimed) return;
-      var sb = b.S && b.S.sb;
-      if (!sb || !b.S.room) { setTimeout(claim, 900); return; }
-      claimed = true;
-      if (localStorage.getItem('v3_owner') !== null) { applyTab(); return; }
-      sb.from('members').select('uid').then(function (r) {
-        var n = (r.data || []).length;
-        try { localStorage.setItem('v3_owner', n <= 1 ? '1' : '0'); } catch (e) {}
-        applyTab();
-      }).catch(function () {});
-    })();
-
-    /* الفتح المخفي: ٧ دوسات على عنوان الشاشة في ٤ ثواني */
-    var taps = [];
-    document.addEventListener('click', function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('.top__title') : null;
-      if (!t) return;
-      var now = Date.now();
-      taps.push(now);
-      taps = taps.filter(function (x) { return now - x < 4000; });
-      if (taps.length < 7) return;
-      taps = [];
-      var on = !own();
-      setOwn(on);
-      if (on) setTimeout(paint, 80);
-      try { b.toast(on ? 'الأكتر اتفعّل على الجهاز ده' : 'الأكتر اتقفل على الجهاز ده'); } catch (err) {}
-    }, true);
+    /* صاحب الأبلكيشن بس: نفس توكن لوحة الأكواد. غير كده مفيش تاب ولا محتوى خالص. */
+    adminLink();
+    validate();
+    window.addEventListener('hashchange', function () { adminLink(); validate(); });
   }
 
   /* ---------- تاب «أكتر»: لصاحب الأبلكيشن بس، والحاجات المتقدمة مخفية ---------- */
   var ADV = ['ألعاب', 'بينا وعلاقتنا', 'ذكاء', 'لمسات'];
-  function own() { try { return localStorage.getItem('v3_owner') === '1'; } catch (e) { return false; } }
+  var TOK = 'adm_token', VALID = false;
+  function tok() { try { return localStorage.getItem(TOK) || ''; } catch (e) { return ''; } }
+  function offFlag() { try { return localStorage.getItem('v3_more_off') === '1'; } catch (e) { return false; } }
+  function own() { return VALID && !offFlag(); }
   function advOn() { try { return localStorage.getItem('v3_adv') === '1'; } catch (e) { return false; } }
-  function setOwn(on) { try { localStorage.setItem('v3_owner', on ? '1' : '0'); } catch (e) {} applyTab(); }
   function setAdv(on) { try { localStorage.setItem('v3_adv', on ? '1' : '0'); } catch (e) {} applyAdv(); }
+  /* صاحب الأبلكيشن = نفس توكن لوحة الأكواد، بيتأكد من admin_tokens عن طريق admin_check */
+  function validate() {
+    var t = tok();
+    if (!t) { VALID = false; applyTab(); return; }
+    var sb = B && B.S && B.S.sb;
+    if (!sb) { setTimeout(validate, 800); return; }
+    sb.rpc('admin_check', { p_token: t }).then(function (r) {
+      VALID = r && r.data === true;
+      applyTab();
+    }).catch(function () { VALID = false; applyTab(); });
+  }
+  function adminLink() {
+    if (!/adm=/.test(location.hash || '')) return;
+    try { localStorage.setItem('v3_more_off', '0'); } catch (e) {}
+    setTimeout(validate, 1200);
+  }
 
   function applyTab() {
     var show = own();
@@ -135,8 +128,14 @@
       box.insertBefore(bar, box.firstChild);
     }
     bar.innerHTML = '<span style="flex:1">' + (on ? 'كل الحاجات ظاهرة' : 'الحاجات المتقدمة مخفية') + '</span>' +
-      '<button id="v3advt" style="background:#f7e9ee;color:var(--rose2);border-radius:10px;padding:6px 12px;font-weight:600">' + (on ? 'خبّيها' : 'وريني كل حاجة') + '</button>';
+      '<button id="v3advt" style="background:#f7e9ee;color:var(--rose2);border-radius:10px;padding:6px 12px;font-weight:600">' + (on ? 'خبّيها' : 'وريني كل حاجة') + '</button>' +
+      '<button id="v3lock" style="background:#f3e4e0;color:var(--rose2);border-radius:10px;padding:6px 10px;font-weight:600">قفل التاب</button>';
     document.getElementById('v3advt').onclick = function () { setAdv(!advOn()); paint(); };
+    document.getElementById('v3lock').onclick = function () {
+      try { localStorage.setItem('v3_more_off', '1'); } catch (e) {}
+      applyTab();
+      try { B.toast('التاب اتقفل على الجهاز ده — بيفتح تاني من لينك اللوحة'); } catch (e) {}
+    };
   }
 
   /* ---------- شاشة «أكتر»: نضيف مجموعاتنا بعد ما الكود القديم يرسم ---------- */
