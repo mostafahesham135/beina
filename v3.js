@@ -63,6 +63,7 @@
     flush();
     applyTab();
     load(0);
+    V3.F = F; V3.BY = BY; V3.repaint = paint;
     V3.advOn = advOn; V3.setAdv = setAdv;
     V3.isOwner = own;
 
