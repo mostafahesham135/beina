@@ -1,5 +1,5 @@
-var CACHE = 'beina-v9';
-var SHELL = ['./', 'index.html', 'app.js?v=42', 'manifest.webmanifest'];
+var CACHE = 'beina-v10';
+var SHELL = ['./', 'index.html', 'app.js?v=43', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
