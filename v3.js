@@ -15,6 +15,7 @@
       'rows', 'wire', 'ago', 'who', 'photos', 'photoOnly', 'send', 'sendK', 'uploadBlobToMedia',
       'canvasToBlob', 'loadImg', 'playTone', 'devices', 'devId', 'devName', 'logEv', 'lockPin', 'dur', 'txtOf'
     ].forEach(function (k) { if (typeof b[k] === 'function') V3[k] = b[k]; });
+    V3.nf = b.nf || new Intl.NumberFormat('ar-EG', { useGrouping: false });
     V3.ready = true;
     V3.q = function (s, r) { return (r || document).querySelector(s); };
     V3.qq = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
