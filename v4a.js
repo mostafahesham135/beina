@@ -115,10 +115,15 @@
     ob.observe(document.body, { childList: true, subtree: true });
   }
 
-  V.when(function () {
+  function start() {
     watchShared(); paintShared();
     fixYearVideo();
     watchVoice();
     V.v4 = { open: openId, paintShared: paintShared };
-  });
+  }
+  /* v3.js بيجهّز V.when جوه boot، وboot بيستنى extras.js — فالملف ده ممكن يوصل قبله */
+  (function wait() {
+    if (!window.B2 || !window.B2.S || !window.B2.S.ready || typeof V.when !== 'function') { setTimeout(wait, 250); return; }
+    V.when(start);
+  })();
 })();
