@@ -59,13 +59,91 @@
       '.v3k:last-child{border:0}.v3k b{color:var(--rose2);font-weight:600}' +
       '.v3ok{color:#2f7d4f}.v3bad{color:#b34242}' +
       '.v3pill{display:inline-block;background:#f7e9ee;color:var(--rose2);border-radius:10px;padding:3px 9px;font-size:11px;margin:0 0 0 6px}');
+    V3.css('#tab-more{display:none}html.v3more #tab-more{display:flex}');
     flush();
-    paint();
+    applyTab();
     load(0);
+    V3.setOwn = setOwn; V3.advOn = advOn; V3.setAdv = setAdv;
+
+    /* صاحب الأبلكيشن: أول جهاز يدخل الغرفة وهي لسه فاضية. غير كده يقفل/يفتح بـ٧ دوسات على العنوان. */
+    var claimed = false;
+    (function claim() {
+      if (claimed) return;
+      var sb = b.S && b.S.sb;
+      if (!sb || !b.S.room) { setTimeout(claim, 900); return; }
+      claimed = true;
+      if (localStorage.getItem('v3_owner') !== null) { applyTab(); return; }
+      sb.from('members').select('uid').then(function (r) {
+        var n = (r.data || []).length;
+        try { localStorage.setItem('v3_owner', n <= 1 ? '1' : '0'); } catch (e) {}
+        applyTab();
+      }).catch(function () {});
+    })();
+
+    /* الفتح المخفي: ٧ دوسات على عنوان الشاشة في ٤ ثواني */
+    var taps = [];
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('.top__title') : null;
+      if (!t) return;
+      var now = Date.now();
+      taps.push(now);
+      taps = taps.filter(function (x) { return now - x < 4000; });
+      if (taps.length < 7) return;
+      taps = [];
+      var on = !own();
+      setOwn(on);
+      if (on) setTimeout(paint, 80);
+      try { b.toast(on ? 'الأكتر اتفعّل على الجهاز ده' : 'الأكتر اتقفل على الجهاز ده'); } catch (err) {}
+    }, true);
+  }
+
+  /* ---------- تاب «أكتر»: لصاحب الأبلكيشن بس، والحاجات المتقدمة مخفية ---------- */
+  var ADV = ['ألعاب', 'بينا وعلاقتنا', 'ذكاء', 'لمسات'];
+  function own() { try { return localStorage.getItem('v3_owner') === '1'; } catch (e) { return false; } }
+  function advOn() { try { return localStorage.getItem('v3_adv') === '1'; } catch (e) { return false; } }
+  function setOwn(on) { try { localStorage.setItem('v3_owner', on ? '1' : '0'); } catch (e) {} applyTab(); }
+  function setAdv(on) { try { localStorage.setItem('v3_adv', on ? '1' : '0'); } catch (e) {} applyAdv(); }
+
+  function applyTab() {
+    var show = own();
+    var tb = document.getElementById('tab-more');
+    if (tb) tb.style.display = show ? '' : 'none';
+    document.documentElement.classList.toggle('v3more', show);
+    if (!show) {
+      var w = document.getElementById('v3more'); if (w) w.remove();
+      var sc = document.getElementById('scr-more');
+      if (sc && !sc.hidden) { var c = document.getElementById('tab-chat'); if (c) c.click(); }
+    } else {
+      setTimeout(paint, 40);
+    }
+  }
+
+  function applyAdv() {
+    var box = document.getElementById('more'); if (!box) return;
+    var on = advOn();
+    Array.prototype.forEach.call(box.children, function (el) {
+      if (!el.classList || !el.classList.contains('f2grp')) return;
+      var hide = !on && ADV.indexOf((el.textContent || '').trim()) >= 0;
+      el.style.display = hide ? 'none' : '';
+      var nx = el.nextElementSibling;
+      if (nx && nx.getAttribute && nx.getAttribute('data-grid') === '1') nx.style.display = hide ? 'none' : '';
+    });
+    var bar = document.getElementById('v3advbar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'v3advbar';
+      bar.style.cssText = 'display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:11.5px;color:var(--ink2)';
+      box.insertBefore(bar, box.firstChild);
+    }
+    bar.innerHTML = '<span style="flex:1">' + (on ? 'كل الحاجات ظاهرة' : 'الحاجات المتقدمة مخفية') + '</span>' +
+      '<button id="v3advt" style="background:#f7e9ee;color:var(--rose2);border-radius:10px;padding:6px 12px;font-weight:600">' + (on ? 'خبّيها' : 'وريني كل حاجة') + '</button>';
+    document.getElementById('v3advt').onclick = function () { setAdv(!advOn()); paint(); };
   }
 
   /* ---------- شاشة «أكتر»: نضيف مجموعاتنا بعد ما الكود القديم يرسم ---------- */
+  /* ---------- شاشة «أكتر»: نضيف مجموعاتنا بعد ما الكود القديم يرسم ---------- */
   function paint() {
+    if (!own()) return;
     var box = document.getElementById('more');
     if (!box) return;
     var old = document.getElementById('v3more');
@@ -88,13 +166,14 @@
       if (t) V3.open(parseInt(t.dataset.f, 10));
     });
     box.appendChild(wrap);
+    applyAdv();
   }
   function watchMore() {
     var box = document.getElementById('more');
     if (!box) { setTimeout(watchMore, 700); return; }
-    new MutationObserver(function () { if (!document.getElementById('v3more')) setTimeout(paint, 30); })
+    new MutationObserver(function () { applyTab(); if (!document.getElementById('v3more')) setTimeout(paint, 30); else applyAdv(); })
       .observe(box, { childList: true });
-    paint();
+    applyTab();
   }
 
   function load(i) {
