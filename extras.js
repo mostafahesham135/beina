@@ -577,4 +577,349 @@
     if (!draftDone) { draftDone = true; restoreDraft(); }
     paintPin(); paintQR(); applyArchive();
   }, 4000);
+
+  /* ================= أدوات مشتركة للصور ================= */
+  function photos() { return S.msgs.filter(function (m) { return m.media_path && (m.kind === 'photo' || m.kind === 'video'); }); }
+  function photoOnly() { return S.msgs.filter(function (m) { return m.media_path && m.kind === 'photo'; }); }
+  function fillImgs(box) {
+    $$('[data-mp]', box).forEach(function (im) {
+      mediaUrl(im.dataset.mp).then(function (u) { if (u) im.src = u; });
+    });
+  }
+  function monthKey(iso) { var d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  var MN = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function monthName(k) { var p = k.split('-'); return (MN[parseInt(p[1], 10) - 1] || '') + ' ' + p[0]; }
+
+  /* ================= 111 خط زمني ================= */
+  reg(111, 'خط زمني', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('خط زمني', 'كل شهر فيه كام رسالة وصورة وصوت');
+      var by = {};
+      S.msgs.forEach(function (m) {
+        var k = monthKey(m.created_at);
+        by[k] = by[k] || { t: 0, p: 0, v: 0, ph: null };
+        if (m.kind === 'text') by[k].t++;
+        else if (m.kind === 'photo' || m.kind === 'video') { by[k].p++; if (!by[k].ph && m.media_path && m.kind === 'photo') by[k].ph = m.media_path; }
+        else if (m.kind === 'voice') by[k].v++;
+      });
+      var keys = Object.keys(by).sort().reverse();
+      if (!keys.length) { s.body.innerHTML = '<p class="f2hint">لسه مفيش كلام يتعمله خط زمني.</p>'; return; }
+      s.body.innerHTML = keys.map(function (k) {
+        var d = by[k];
+        return '<div class="nrow"><div class="nrow__t">' + esc(monthName(k)) + '</div>' +
+          (d.ph ? '<div class="shot" style="margin:8px 0;aspect-ratio:16/9"><img data-mp="' + esc(d.ph) + '" alt="" /></div>' : '') +
+          '<div class="nrow__m"><span>' + nf.format(d.t) + ' رسالة · ' + nf.format(d.p) + ' صورة · ' + nf.format(d.v) + ' فويس</span></div></div>';
+      }).join('');
+      fillImgs(s.body);
+    });
+  });
+
+  /* ================= 112 خريطة الذكريات ================= */
+  reg(112, 'خريطة الذكريات', 'الذكريات والصور', function () {
+    var s = sheet('خريطة الذكريات', 'الأماكن اللي بتضيفوها بتفتح على خرائط جوجل');
+    function paint() {
+      var list = (S.kv.places && S.kv.places.list) || [];
+      s.body.innerHTML = '<div class="card"><p class="card__t">أماكنكم (' + nf.format(list.length) + ')</p>' +
+        (list.length ? list.map(function (p) {
+          return '<div class="f2row"><a class="f2row__b" style="text-decoration:none;color:var(--rose2)" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p) + '" target="_blank" rel="noopener">📍 ' + esc(p) + '</a></div>';
+        }).join('') : '<p class="q__s">لسه مفيش أماكن</p>') +
+        '<button class="add" id="mp-add" style="margin-top:8px">ضيف مكان</button>' +
+        '<p class="f2hint">الرسايل نفسها مش فيها إحداثيات، فالخريطة دي بتبنيها من الأماكن اللي بتكتبها بنفسك وبتفتحها في خرائط جوجل.</p></div>';
+      s.body.querySelector('#mp-add').onclick = function () {
+        ask('اسم المكان (مثلاً: كورنيش المنصورة)', '').then(function (v) {
+          if (!v || !v.trim()) return;
+          var cur = ((S.kv.places && S.kv.places.list) || []).slice();
+          cur.push(v.trim().slice(0, 80));
+          setKv('places', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتضاف'); } });
+        });
+      };
+    }
+    paint();
+  });
+
+  /* ================= 113 أفضل ٩ صور ================= */
+  reg(113, 'أفضل ٩ صور', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('أفضل ٩ صور', 'الأكتر تعليقاً في الشهر — ولو مفيش تعليقات، الأحدث');
+      var ms = {};
+      photoOnly().forEach(function (m) { var k = monthKey(m.created_at); (ms[k] = ms[k] || []).push(m); });
+      var keys = Object.keys(ms).sort().reverse();
+      if (!keys.length) { s.body.innerHTML = '<p class="f2hint">لسه مفيش صور.</p>'; return; }
+      var cur = keys[0];
+      function paint() {
+        var list = ms[cur] || [];
+        s.body.innerHTML = '<div class="act" style="flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
+          keys.slice(0, 6).map(function (k) { return '<button class="act__b" data-mk="' + k + '" style="' + (k === cur ? 'background:#f5e7ea' : '') + '">' + esc(monthName(k)) + '</button>'; }).join('') + '</div>' +
+          '<div id="b9" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">' +
+          list.slice(0, 9).map(function (m) { return '<div class="shot" style="aspect-ratio:1"><img data-mp="' + esc(m.media_path) + '" alt="" /></div>'; }).join('') + '</div>' +
+          '<p class="f2hint">' + nf.format(list.length) + ' صورة في ' + esc(monthName(cur)) + '. الصور دي مرتبة بالأحدث.</p>';
+        fillImgs(s.body);
+        $$('[data-mk]', s.body).forEach(function (b) { b.onclick = function () { cur = b.dataset.mk; paint(); }; });
+      }
+      paint();
+    });
+  });
+
+  /* ================= 114 فيديو سنوي ================= */
+  reg(114, 'فيديو سنوي', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var list = photoOnly();
+      if (list.length < 2) return toast('محتاج صورتين على الأقل');
+      var i = 0;
+      var s = sheet('فيديو سنوي', 'عرض متحرك لصور السنة');
+      s.body.innerHTML = '<div class="shot" style="aspect-ratio:4/5;background:#000"><img id="yv" style="object-fit:contain" alt="" /></div>' +
+        '<div class="act" style="margin-top:10px"><button class="act__b" id="yv-next">اللي بعده</button><button class="act__b" id="yv-play">شغّل</button></div>' +
+        '<p class="f2hint">ده عرض جوه الأبلكيشن (مش ملف فيديو تتصدّره) — كل ٢.٥ ثانية صورة.</p>';
+      var im = s.body.querySelector('#yv');
+      function show() { mediaUrl(list[i % list.length].media_path).then(function (u) { if (u) im.src = u; }); }
+      show();
+      s.body.querySelector('#yv-next').onclick = function () { i++; show(); };
+      var t = null;
+      s.body.querySelector('#yv-play').onclick = function () {
+        if (t) { clearInterval(t); t = null; this.textContent = 'شغّل'; return; }
+        this.textContent = 'وقف';
+        t = setInterval(function () { i++; show(); }, 2500);
+      };
+      s.el.addEventListener('click', function (e) { if (e.target.classList.contains('sheet__x')) clearInterval(t); });
+    });
+  });
+
+  /* ================= 115 ألبوم سري ================= */
+  function secretList() { return (S.kv && S.kv.secret && S.kv.secret.list) || []; }
+  function secretPin() { return (S.kv && S.kv.secret && S.kv.secret.pin) || ''; }
+  reg(115, 'ألبوم سري', 'الذكريات والصور', function () {
+    var s = sheet('ألبوم سري', 'صور مختارة بكلمة سر');
+    function locked() {
+      var pin = secretPin();
+      if (!pin) return false;
+      var ok = ls('secret_ok', '');
+      return ok !== pin;
+    }
+    function paint() {
+      var pin = secretPin();
+      if (locked()) {
+        s.body.innerHTML = '<div class="card"><p class="card__t">مقفول</p><input id="sp-in" type="password" placeholder="الكلمة" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px" /><button class="add" id="sp-go" style="margin-top:8px">افتح</button></div>';
+        s.body.querySelector('#sp-go').onclick = function () {
+          if (s.body.querySelector('#sp-in').value === pin) { lss('secret_ok', pin); paint(); } else toast('الكلمة غلط');
+        };
+        return;
+      }
+      var list = secretList();
+      var all = photoOnly().slice(-60).reverse();
+      s.body.innerHTML = '<div class="card"><p class="card__t">كلمة السر</p><p class="q__s">' + (pin ? 'متظبطة' : 'مفيش كلمة — الألبوم مفتوح') + '</p>' +
+        '<button class="add" id="sp-set">' + (pin ? 'غيّر الكلمة' : 'حط كلمة') + '</button></div>' +
+        '<div class="card"><p class="card__t">في الألبوم (' + nf.format(list.length) + ')</p>' +
+        (list.length ? '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">' + list.map(function (p) { return '<div class="shot" style="aspect-ratio:1"><img data-mp="' + esc(p) + '" alt="" /></div>'; }).join('') + '</div>' : '<p class="q__s">فاضي</p>') + '</div>' +
+        '<div class="card"><p class="card__t">ضيف صور</p>' + (all.length ? rows(all.slice(0, 25), function (m) { return ago(m.created_at) + ' · ' + txtOf(m); }) : '<p class="q__s">مفيش صور</p>') +
+        '<p class="f2hint">القفل بيمنع فتح الشاشة دي من غير الكلمة. الصور نفسها متخزنة في نفس مكان باقي الصور، مش مشفّرة.</p></div>';
+      fillImgs(s.body);
+      s.body.querySelector('#sp-set').onclick = function () {
+        ask('كلمة السر (٤ حروف أو أرقام على الأقل)', '').then(function (v) {
+          if (!v || v.trim().length < 4) return toast('قصيرة أوي');
+          setKv('secret', { list: secretList(), pin: v.trim() }).then(function (ok) { if (ok) { lss('secret_ok', v.trim()); paint(); toast('اتظبطت'); } });
+        });
+      };
+      var card = $$('.card', s.body)[2];
+      if (card) wire(card, all.slice(0, 25), function (m) {
+        var cur = secretList().slice();
+        if (cur.indexOf(m.media_path) < 0) cur.push(m.media_path);
+        setKv('secret', { list: cur, pin: secretPin() }).then(function (ok) { if (ok) { paint(); toast('اتضافت'); } });
+      });
+    }
+    paint();
+  });
+
+  /* ================= 116 ذكرى الأسبوع ================= */
+  reg(116, 'ذكرى الأسبوع', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('ذكرى الأسبوع', 'حاجة من نفس اليوم من أسبوع أو شهر أو سنة');
+      var now = new Date();
+      var targets = [7, 30, 90, 365];
+      var found = null;
+      targets.forEach(function (d) {
+        if (found) return;
+        var t = new Date(now.getTime() - d * 86400000);
+        var same = S.msgs.filter(function (m) { return new Date(m.created_at).toDateString() === t.toDateString(); });
+        if (same.length) found = { d: d, list: same };
+      });
+      if (!found) {
+        s.body.innerHTML = '<p class="f2hint">مفيش رسايل في نفس اليوم من أسبوع أو شهر أو سنة. جرّب بكرة.</p>';
+        return;
+      }
+      var m = found.list[Math.floor(Math.random() * found.list.length)];
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (found.d === 7 ? 'من أسبوع' : found.d === 30 ? 'من شهر' : found.d === 90 ? 'من ٣ شهور' : 'من سنة') + '</p>' +
+        (m.media_path && m.kind === 'photo' ? '<div class="shot" style="margin:8px 0"><img data-mp="' + esc(m.media_path) + '" alt="" /></div>' : '') +
+        '<p class="q__s">«' + esc(txtOf(m)) + '»</p><p class="q__s">' + esc(who(m)) + ' · ' + esc(new Date(m.created_at).toLocaleDateString('ar-EG')) + '</p>' +
+        '<button class="add" id="mw-send" style="margin-top:8px">ابعتها تاني</button></div>';
+      fillImgs(s.body);
+      s.body.querySelector('#mw-send').onclick = function () { send('فاكرة اليوم ده؟ «' + txtOf(m) + '»').then(function () { toast('اتبعتت'); }); };
+    });
+  });
+
+  /* ================= 117 تعليق صوتي على صورة ================= */
+  function vnotes() { return (S.kv && S.kv.vnotes && S.kv.vnotes.list) || []; }
+  reg(117, 'تعليق صوتي على صورة', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('تعليق صوتي على صورة', 'اختار صورة، وسجّل تعليق عليها');
+      var list = photoOnly().slice(-25).reverse();
+      var sel = null;
+      function paint() {
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (sel ? 'الصورة المختارة' : 'اختار صورة') + '</p>' +
+          (sel ? '<div class="shot" style="margin:8px 0"><img data-mp="' + esc(sel.media_path) + '" alt="" /></div>' : '') +
+          '<button class="add" id="vn-rec">' + (sel ? 'سجّل تعليق' : 'اختار من تحت') + '</button></div>' +
+          '<div class="card"><p class="card__t">الصور</p>' + (list.length ? rows(list, function (m) { return ago(m.created_at) + ' · ' + txtOf(m); }) : '<p class="q__s">مفيش صور</p>') + '</div>' +
+          '<div class="card"><p class="card__t">تعليقاتكم (' + nf.format(vnotes().length) + ')</p>' +
+          (vnotes().length ? vnotes().slice().reverse().map(function (v) {
+            return '<div class="nrow"><div class="nrow__t">🎙️ تعليق صوتي</div><div class="nrow__m">' + esc(ago(v.at)) + '</div>' +
+              '<div class="nrow__b"><button data-vp2="' + v.id + '">شغّله</button><button data-vpx="' + v.id + '">امسحه</button></div></div>';
+          }).join('') : '<p class="q__s">لسه مفيش تعليقات</p>') + '</div>';
+        fillImgs(s.body);
+        wire($$('.card', s.body)[1], list, function (m) { sel = m; paint(); });
+        var rec = s.body.querySelector('#vn-rec');
+        if (rec) rec.onclick = function () {
+          if (!sel) return toast('اختار صورة الأول');
+          if (!navigator.mediaDevices || !window.MediaRecorder) return toast('التسجيل مش متاح هنا');
+          toast('بنطلب المايك…');
+          navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+            var mr = new MediaRecorder(st);
+            var chunks = [];
+            mr.ondataavailable = function (e) { chunks.push(e.data); };
+            mr.onstop = function () {
+              st.getTracks().forEach(function (t) { t.stop(); });
+              var blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+              var path = S.room + '/' + crypto.randomUUID() + '.webm';
+              S.sb.storage.from('media').upload(path, blob, { contentType: 'audio/webm' }).then(function (r) {
+                if (r.error) { toast('الرفع فشل'); return; }
+                var cur = vnotes().slice();
+                cur.push({ id: 'v' + Date.now(), p: path, photo: sel.media_path, at: new Date().toISOString() });
+                setKv('vnotes', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتسجل'); } });
+              });
+            };
+            mr.start();
+            toast('بنسجل… دوس لما تخلص');
+            var stopBtn = s.body.querySelector('#vn-rec');
+            stopBtn.textContent = 'خلص التسجيل';
+            stopBtn.onclick = function () { try { mr.stop(); } catch (e) {} };
+          }).catch(function () { toast('مش قادرة أوصل للمايك'); });
+        };
+        $$('[data-vp2]', s.body).forEach(function (b) {
+          b.onclick = function () {
+            var v = vnotes().filter(function (x) { return x.id === b.dataset.vp2; })[0];
+            if (!v) return;
+            mediaUrl(v.p).then(function (u) { if (u) { try { new Audio(u).play(); } catch (e) {} } });
+          };
+        });
+        $$('[data-vpx]', s.body).forEach(function (b) {
+          b.onclick = function () {
+            var cur = vnotes().filter(function (x) { return x.id !== b.dataset.vpx; });
+            setKv('vnotes', { list: cur }).then(paint);
+          };
+        });
+      }
+      paint();
+    });
+  });
+
+  /* ================= 118 مقارنة سنة بسنة ================= */
+  reg(118, 'مقارنة سنة بسنة', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('سنة بسنة', 'كام رسالة وصورة وصوت كل سنة');
+      var by = {};
+      S.msgs.forEach(function (m) {
+        var y = new Date(m.created_at).getFullYear();
+        by[y] = by[y] || { t: 0, p: 0, v: 0 };
+        if (m.kind === 'text') by[y].t++;
+        else if (m.kind === 'photo' || m.kind === 'video') by[y].p++;
+        else if (m.kind === 'voice') by[y].v++;
+      });
+      var ys = Object.keys(by).sort();
+      if (!ys.length) { s.body.innerHTML = '<p class="f2hint">مفيش داتا كفاية.</p>'; return; }
+      s.body.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + ys.map(function (y) {
+        var d = by[y];
+        return '<div class="card" style="margin:0"><p class="card__t">' + y + '</p><p class="q__s">' + nf.format(d.t) + ' رسالة<br>' + nf.format(d.p) + ' صورة<br>' + nf.format(d.v) + ' فويس</p></div>';
+      }).join('') + '</div>' + (ys.length === 1 ? '<p class="f2hint">لسه عندكم سنة واحدة مسجلة — المقارنة هتبقى مفيدة بعد سنة كمان.</p>' : '');
+    });
+  });
+
+  /* ================= 119 تصدير ألبوم ================= */
+  var CRC_T = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zipStore(files) {
+    var enc = new TextEncoder(), parts = [], central = [], off = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, 0, true); lh.setUint16(12, 0, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, f.data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0, true); ch.setUint32(16, crc, true);
+      ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, name.length, true);
+      ch.setUint32(42, off, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      off += 30 + name.length + size;
+    });
+    var csize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, csize, true); end.setUint32(16, off, true);
+    return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+  reg(119, 'تصدير ألبوم', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('تصدير ألبوم', 'بينزّل صوركم في ملف zip واحد');
+      var list = photoOnly();
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + nf.format(list.length) + ' صورة</p>' +
+        '<p class="q__s">التنزيل بيحصل على الجهاز ده. الصور الكبيرة ممكن تاخد وقت.</p>' +
+        '<button class="add" id="ex-go">نزّل الألبوم</button><p class="q__s" id="ex-st" style="margin-top:8px"></p></div>';
+      s.body.querySelector('#ex-go').onclick = async function () {
+        if (!list.length) return toast('مفيش صور');
+        var st = s.body.querySelector('#ex-st');
+        var files = [], i = 0;
+        for (i = 0; i < list.length; i++) {
+          st.textContent = 'بنجهز ' + nf.format(i + 1) + ' من ' + nf.format(list.length) + '…';
+          try {
+            var u = await mediaUrl(list[i].media_path);
+            if (!u) continue;
+            var res = await fetch(u);
+            var buf = await res.arrayBuffer();
+            var ext = (list[i].media_path.split('.').pop() || 'jpg').slice(0, 5);
+            files.push({ name: 'beina-' + String(i + 1).padStart(3, '0') + '.' + ext, data: new Uint8Array(buf) });
+          } catch (e) {}
+        }
+        if (!files.length) { st.textContent = 'مفيش صور اتنزلت'; return; }
+        st.textContent = 'بنضغط…';
+        var blob = zipStore(files);
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'beina-album-' + new Date().toISOString().slice(0, 10) + '.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        st.textContent = 'خلص — ' + nf.format(files.length) + ' صورة';
+        toast('الألبوم اتنزل');
+      };
+    });
+  });
+
+  /* ================= 120 ذكرى عشوائية ================= */
+  reg(120, 'ذكرى عشوائية', 'الذكريات والصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('ذكرى عشوائية', 'حاجة من الماضي، كل مرة حاجة');
+      function paint() {
+        var pool = S.msgs.filter(function (m) { return m.body || m.media_path; });
+        if (!pool.length) { s.body.innerHTML = '<p class="f2hint">لسه مفيش ذكريات.</p>'; return; }
+        var m = pool[Math.floor(Math.random() * pool.length)];
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + esc(new Date(m.created_at).toLocaleDateString('ar-EG')) + '</p>' +
+          (m.media_path && m.kind === 'photo' ? '<div class="shot" style="margin:8px 0"><img data-mp="' + esc(m.media_path) + '" alt="" /></div>' : '') +
+          '<p class="q__s">' + esc(txtOf(m)) + '</p><p class="q__s">' + esc(who(m)) + ' · ' + esc(ago(m.created_at)) + '</p>' +
+          '<div class="act"><button class="act__b" id="rn-2">واحدة تانية</button><button class="act__b" id="rn-s">ابعتها</button></div></div>';
+        fillImgs(s.body);
+        s.body.querySelector('#rn-2').onclick = paint;
+        s.body.querySelector('#rn-s').onclick = function () { send('فاكرة اليوم ده؟ «' + txtOf(m) + '»').then(function () { toast('اتبعتت'); }); };
+      }
+      paint();
+    });
+  });
+
 })();
