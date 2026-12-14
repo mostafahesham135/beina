@@ -1096,6 +1096,7 @@
   /* ================= MUSIC ================= */
   var bgm = null;
   function initMusic() {
+    if (localStorage.getItem('music_off') === null) localStorage.setItem('music_off', '1');
     if (bgm) bgm.pause();
     var old = document.getElementById('bgm'); if (old) old.remove();
     bgm = document.createElement('audio');
@@ -1111,9 +1112,8 @@
     };
   }
   function tryMusic() {
-    if (!bgm || !bgm.src || !bgm.paused) return;
-    if (localStorage.getItem('music_off') === '1') return;
-    bgm.play().then(function () { $('#btn-snd').style.color = 'var(--gold)'; }).catch(function () {});
+    /* الموسيقى مابقتش بتشتغل لوحدها — بتشتغل بس لما حد يدوس زرار الصوت بنفسه. */
+    return;
   }
 
   /* ================= STORY ================= */
@@ -1843,6 +1843,9 @@
 
   /* ================= بينا (romance panel) ================= */
   var IDEAS = ['فاجئها بحاجة صغيرة النهارده: رسالة صوتية من غير مناسبة', 'اطلبوا أكل من حتة جديدة وكلوا على الأرض', 'خدها مشي بالليل وسيب الموبايل في البيت', 'اكتبولكم ٣ حاجات بتحبوها في بعض', 'اعملها فطار في السرير', 'بصوا لصور قديمة مع بعض ١٠ دقايق', 'ابعتلها أغنية بتفكرك بيها', 'قولها حاجة واحدة كنت خايف تقولها'];
+  var SURPRISE = ['فكرت فيك دلوقتي من غير أي مناسبة 🤍', 'لو يومي كله كان زحمة، انت الحاجة الحلوة فيه.', 'بحبك أكتر من امبارح وأقل من بكرة.', 'وجودك بيفرق في يومي أكتر مما بتتخيلي.', 'وحشتيني وأنا لسه مكلمك.', 'انت أحلى حاجة حصلتلي من غير ترتيب.', 'لسه بفكر في آخر مرة ضحكنا فيها.', 'لو الدنيا كلها مزعجة، انت المكان الهادي.'];
+  function surpriseLine() { return SURPRISE[Math.floor(Math.random() * SURPRISE.length)]; }
+  function ideaLine() { return IDEAS[Math.floor(Math.random() * IDEAS.length)]; }
   var SORRY = ['أنا آسف لو زعّلتك، مكانك في قلبي ما اتغيرش.', 'مش عايز نزعل من بعض، تعال نتكلم بهدوء.', 'انتي أهم من أي خلاف، خلاص؟'];
   async function setKv(key, value) {
     state.kv[key] = value;
@@ -2214,8 +2217,12 @@
     h += '<div class="card"><p class="card__t">قولها بحبك</p><p class="q__s">بضغطة واحدة توصلها</p>' +
       '<button class="add" id="us-love" style="margin-top:8px">♥ بحبك</button></div>';
 
-    h += '<div class="card"><p class="card__t">مفاجأة النهارده</p><p class="q__s" id="us-idea">' + esc(IDEAS[Math.floor(Math.random() * IDEAS.length)]) + '</p>' +
-      '<div class="act" style="margin-top:8px"><button class="act__b" id="us-idea-send">ابعتها</button><button class="act__b" id="us-idea-new">واحدة تانية</button></div></div>';
+    h += '<div class="card"><p class="card__t">مفاجأة النهارده</p><p class="q__s" id="us-idea">' + esc(surpriseLine()) + '</p>' +
+      '<div class="act" style="margin-top:8px"><button class="act__b" id="us-idea-send">ابعتها</button><button class="act__b" id="us-idea-new">واحدة تانية</button></div>' +
+      '<p class="f2hint">دي رسالة جاهزة بتتبعت زي ما هي.</p></div>' +
+      '<div class="card"><p class="card__t">فكرة تعملها</p><p class="q__s" id="us-todo">' + esc(ideaLine()) + '</p>' +
+      '<button class="add" id="us-idea-todo" style="margin-top:8px">فكرة تانية</button>' +
+      '<p class="f2hint">دي حاجة تعملها انت — مش رسالة بتتبعت.</p></div>';
 
     h += '<div class="card"><p class="card__t">خد قرار</p><p class="q__s">اكتب حاجتين وأنا أختار بالقرعة</p>' +
       '<input id="us-a" placeholder="الأولى" style="width:100%;margin:8px 0;padding:10px;border-radius:12px;border:1px solid var(--line)" />' +
@@ -2299,8 +2306,9 @@
       if (await setKv('cd', { name: nm.trim(), date: dt.trim() })) renderUs();
     };
     $('#us-love').onclick = async function () { await insert(base('text', { body: 'بحبك ♥' })); toast('وصلتلها'); };
-    $('#us-idea-send').onclick = async function () { await insert(base('text', { body: $('#us-idea').textContent })); toast('بعتت الفكرة'); };
-    $('#us-idea-new').onclick = function () { $('#us-idea').textContent = IDEAS[Math.floor(Math.random() * IDEAS.length)]; };
+    $('#us-idea-send').onclick = async function () { await insert(base('text', { body: $('#us-idea').textContent })); toast('اتبعتت المفاجأة'); };
+    $('#us-idea-new').onclick = function () { $('#us-idea').textContent = surpriseLine(); };
+    var usTodo = $('#us-idea-todo'); if (usTodo) usTodo.onclick = function () { $('#us-todo').textContent = ideaLine(); };
     $('#us-pick').onclick = function () {
       var a = ($('#us-a').value || '').trim(), b = ($('#us-b').value || '').trim();
       if (!a || !b) return toast('اكتب الاتنين');
@@ -2605,8 +2613,7 @@
     $('#tab-story').classList.toggle('on', which === 'story');
     $('#tab-mem').classList.toggle('on', which === 'mem');
     if (which === 'chat') { scrollDown(false); pingRead(); }
-    else if (which === 'mem') { renderMem(); tryMusic(); }
-    else tryMusic();
+    else if (which === 'mem') { renderMem(); }
   }
 
   /* ================= BOOT ================= */
