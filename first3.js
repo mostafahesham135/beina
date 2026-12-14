@@ -6,14 +6,15 @@
   var APP = 'https://mostafahesham135.github.io/beina/';
 
   V.css('.v3w{position:fixed;inset:0;z-index:80;background:linear-gradient(160deg,#fdf7f1,#f6e7e6 60%,#f3dfe2);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px;text-align:center;overflow:auto}' +
-    '.v3w__h{font-family:var(--disp);font-size:44px;color:var(--rose2);margin:0 0 6px}' +
-    '.v3w__s{font-size:14px;color:var(--ink2);line-height:2;max-width:340px;margin:0 auto 18px}' +
+    '.v3w{color:#2e2622}' +
+    '.v3w__h{font-family:var(--disp);font-size:44px;color:#8d3d4e;margin:0 0 6px}' +
+    '.v3w__s{font-size:14px;color:#7d6b63;line-height:2;max-width:340px;margin:0 auto 18px}' +
     '.v3w__b{background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;border-radius:18px;padding:16px 34px;font-size:16px;font-weight:600;box-shadow:0 10px 26px rgba(141,61,78,.28)}' +
-    '.v3w__l{background:none;color:var(--rose2);font-size:13px;margin-top:14px;padding:8px}' +
+    '.v3w__l{background:none;color:#8d3d4e;font-size:13px;margin-top:14px;padding:8px}' +
     '.v3dots{display:flex;gap:6px;justify-content:center;margin:16px 0}' +
     '.v3dots i{width:7px;height:7px;border-radius:50%;background:#e2cfd4}.v3dots i.on{background:var(--rose2);width:18px;border-radius:4px}' +
     '.v3w__card{background:#fffdfa;border:1px solid var(--line);border-radius:20px;padding:20px 18px;max-width:360px;width:100%;box-shadow:var(--shadow)}' +
-    '.v3w__t{font-family:var(--disp);font-size:22px;color:var(--rose2);margin:0 0 8px}' +
+    '.v3w__t{font-family:var(--disp);font-size:22px;color:#8d3d4e;margin:0 0 8px}' +
     '.v3wait{display:flex;align-items:center;gap:10px;background:#fff7f2;border-bottom:1px solid var(--line);padding:10px 14px;font-size:12.5px;color:var(--rose2)}' +
     '.v3wait b{font-weight:600}.v3wait button{background:#f7e9ee;border-radius:10px;padding:6px 10px;font-size:11.5px;font-weight:600;color:var(--rose2)}' +
     '.v3sp{width:16px;height:16px;border-radius:50%;border:2px solid #e7cfd6;border-top-color:var(--rose2);animation:v3spin .9s linear infinite;flex:none}' +
