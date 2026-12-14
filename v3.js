@@ -70,6 +70,7 @@
     adminLink();
     validate();
     window.addEventListener('hashchange', function () { adminLink(); validate(); });
+    setInterval(function () { if (!own() && document.getElementById('tab-more')) applyTab(); }, 1500);
   }
 
   /* ---------- تاب «أكتر»: لصاحب الأبلكيشن بس، والحاجات المتقدمة مخفية ---------- */
@@ -97,16 +98,29 @@
     setTimeout(validate, 1200);
   }
 
+  var stash = { tb: null, sc: null };
   function applyTab() {
     var show = own();
-    var tb = document.getElementById('tab-more');
-    if (tb) tb.style.display = show ? '' : 'none';
     document.documentElement.classList.toggle('v3more', show);
     if (!show) {
-      var w = document.getElementById('v3more'); if (w) w.remove();
+      /* مش صاحب الأبلكيشن: التاب والشاشة بيتشالوا من الصفحة خالص، مش بيتخبوا بس */
+      var tb = document.getElementById('tab-more');
+      if (tb) { stash.tb = tb; tb.remove(); }
       var sc = document.getElementById('scr-more');
-      if (sc && !sc.hidden) { var c = document.getElementById('tab-chat'); if (c) c.click(); }
+      if (sc) {
+        if (!sc.hidden) { var c = document.getElementById('tab-chat'); if (c) c.click(); }
+        stash.sc = sc; sc.remove();
+      }
+      var w = document.getElementById('v3more'); if (w) w.remove();
     } else {
+      if (!document.getElementById('tab-more') && stash.tb) {
+        var nav = document.querySelector('.tabs');
+        if (nav) { nav.appendChild(stash.tb); stash.tb = null; }
+      }
+      if (!document.getElementById('scr-more') && stash.sc) {
+        var app = document.getElementById('app'), nv = document.querySelector('.tabs');
+        if (app && nv) { app.insertBefore(stash.sc, nv); stash.sc = null; }
+      }
       setTimeout(paint, 40);
     }
   }
