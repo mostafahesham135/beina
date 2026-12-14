@@ -1228,4 +1228,256 @@
     paint();
   });
 
+
+  /* ================= 131 خطة مواعيد ================= */
+  function plans() { return (S.kv && S.kv.plans && S.kv.plans.list) || []; }
+  reg(131, 'خطة مواعيد', 'بينا وعلاقتنا', function () {
+    var s = sheet('خطة مواعيد', 'اتفقوا على خروجة وثبتوها');
+    function paint() {
+      var list = plans();
+      s.body.innerHTML = '<div class="card"><p class="card__t">موعد جديد</p>' +
+        '<input id="pl-w" type="text" placeholder="الخروجة (سينما، قهوة، مشي)" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px" />' +
+        '<input id="pl-d" type="date" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:8px" />' +
+        '<button class="add" id="pl-add" style="margin-top:10px">ثبت الموعد</button></div>' +
+        '<div class="card"><p class="card__t">مواعيدنا (' + nf.format(list.length) + ')</p>' +
+        (list.length ? list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (p, i) {
+          var dd = Math.ceil((new Date(p.d + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+          return '<div class="f2row"><span class="f2row__b" style="white-space:normal">' + esc(p.w) + '<br><span style="color:var(--ink2);font-size:10.5px">' + esc(p.d) + ' · ' + (dd > 0 ? 'فاضل ' + nf.format(dd) + ' يوم' : dd === 0 ? 'النهارده' : 'عدّى') + '</span></span><button class="f2row__x" data-pld="' + esc(p.id) + '">×</button></div>';
+        }).join('') : '<p class="q__s">مفيش مواعيد</p>') + '</div>';
+      s.body.querySelector('#pl-add').onclick = function () {
+        var w = (s.body.querySelector('#pl-w').value || '').trim();
+        var d = s.body.querySelector('#pl-d').value;
+        if (!w || !d) return toast('اكتب الخروجة والتاريخ');
+        var cur = plans().slice();
+        cur.push({ id: 'p' + Date.now(), w: w.slice(0, 80), d: d });
+        setKv('plans', { list: cur }).then(function (ok) {
+          if (!ok) return;
+          send('موعدنا: ' + w + ' يوم ' + d).then(function () {});
+          paint(); toast('اتثبت');
+        });
+      };
+      $$('[data-pld]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var cur = plans().filter(function (x) { return x.id !== b.dataset.pld; });
+          setKv('plans', { list: cur }).then(paint);
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 132 سجل أول مرة ================= */
+  reg(132, 'سجل أول مرة', 'بينا وعلاقتنا', function () {
+    loadMsgs().then(function () {
+      var s = sheet('سجل أول مرة', 'أول رسالة، أول صورة، أول فويس — والباقي بتضيفه');
+      function firstOf(kind) { return S.msgs.filter(function (m) { return m.kind === kind; })[0] || null; }
+      var auto = [
+        ['أول كلام', firstOf('text')],
+        ['أول صورة', firstOf('photo')],
+        ['أول فويس', firstOf('voice')],
+        ['أول ستيكر', firstOf('sticker')]
+      ].filter(function (x) { return x[1]; });
+      var manual = (S.kv && S.kv.firsts && S.kv.firsts.list) || [];
+      s.body.innerHTML = '<div class="card"><p class="card__t">من الكلام</p>' +
+        (auto.length ? auto.map(function (x) {
+          return '<div class="nrow"><div class="nrow__t">' + esc(x[0]) + '</div><div class="nrow__m"><span>' + esc(new Date(x[1].created_at).toLocaleDateString('ar-EG')) + ' · ' + esc(who(x[1])) + '</span></div></div>';
+        }).join('') : '<p class="q__s">لسه مفيش</p>') + '</div>' +
+        '<div class="card"><p class="card__t">حاجات بتفتكروها</p>' +
+        (manual.length ? manual.map(function (x, i) {
+          return '<div class="f2row"><span class="f2row__b" style="white-space:normal">' + esc(x.t) + '<br><span style="color:var(--ink2);font-size:10.5px">' + esc(x.d || '') + '</span></span><button class="f2row__x" data-fd="' + i + '">×</button></div>';
+        }).join('') : '<p class="q__s">ضيف أول مرة من عندك</p>') +
+        '<button class="add" id="fs-add" style="margin-top:8px">ضيف</button></div>';
+      s.body.querySelector('#fs-add').onclick = function () {
+        ask('إيه أول مرة؟ (أول خروجة، أول هدية…)', '').then(function (v) {
+          if (!v || !v.trim()) return;
+          var cur = manual.slice();
+          cur.push({ t: v.trim().slice(0, 90), d: new Date().toISOString().slice(0, 10) });
+          setKv('firsts', { list: cur }).then(function (ok) { if (ok) { s.el.remove(); openF(132); } });
+        });
+      };
+      $$('[data-fd]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var cur = manual.slice(); cur.splice(parseInt(b.dataset.fd, 10), 1);
+          setKv('firsts', { list: cur }).then(function () { s.el.remove(); openF(132); });
+        };
+      });
+    });
+  });
+
+  /* ================= 133 أسباب بحبك ================= */
+  var REASONS = ['عشان بتسمعني من غير ما تستعجلني', 'عشان ضحكتك', 'عشان بتفتكر التفاصيل الصغيرة', 'عشان بتخليني أحس إني في البيت', 'عشان بتقف معايا وقت الزنقة', 'عشان صوتك في الصبح', 'عشان بتفهمني من نص كلمة', 'عشان طيبتك مع اللي حواليك'];
+  reg(133, 'أسباب بحبك', 'بينا وعلاقتنا', function () {
+    var s = sheet('أسباب بحبك', 'قايمة بتكبر، وكل مرة واحد');
+    function paint() {
+      var list = (S.kv && S.kv.reasons && S.kv.reasons.list) || [];
+      var cur = list.length ? list[Math.floor(Math.random() * list.length)] : REASONS[Math.floor(Math.random() * REASONS.length)];
+      s.body.innerHTML = '<div class="card"><p class="card__t">سبب</p><p class="q__s" style="font-size:16px">' + esc(cur) + '</p>' +
+        '<div class="act"><button class="act__b" id="rs-send">ابعته</button><button class="act__b" id="rs-new">واحد تاني</button></div>' +
+        '<button class="add" id="rs-add" style="margin-top:10px">ضيف سبب من عندك</button></div>' +
+        '<div class="card"><p class="card__t">القايمة (' + nf.format(list.length) + ')</p>' +
+        (list.length ? list.map(function (t) { return '<div class="lbx__cm">• ' + esc(t) + '</div>'; }).join('') : '<p class="q__s">لسه فاضية — الأساسي ' + nf.format(REASONS.length) + ' أسباب جاهزة</p>') + '</div>';
+      s.body.querySelector('#rs-send').onclick = function () { send('بحبك ' + cur).then(function () { toast('اتبعت'); }); };
+      s.body.querySelector('#rs-new').onclick = function () { s.el.remove(); openF(133); };
+      s.body.querySelector('#rs-add').onclick = function () {
+        ask('السبب', '').then(function (v) {
+          if (!v || !v.trim()) return;
+          var l = list.slice(); l.push(v.trim().slice(0, 120));
+          setKv('reasons', { list: l }).then(function (ok) { if (ok) { s.el.remove(); openF(133); } });
+        });
+      };
+    }
+    paint();
+  });
+
+  /* ================= 134 عداد الضحك ================= */
+  reg(134, 'عداد الضحك', 'بينا وعلاقتنا', function () {
+    loadMsgs().then(function () {
+      var s = sheet('عداد الضحك', 'مين بيضحك أكتر');
+      var LAUGH = ['هههه', 'ههه', '😂', '🤣', 'ههههه'];
+      var a = 0, b = 0;
+      S.msgs.forEach(function (m) {
+        if (!m.body || m.kind !== 'text') return;
+        var hit = LAUGH.some(function (w) { return m.body.indexOf(w) >= 0; });
+        if (!hit) return;
+        if (m.sender === S.uid) a++; else b++;
+      });
+      var top = a === b ? 'متعادلين' : a > b ? 'انت بتضحك أكتر' : ((S.partner && S.partner.name) || 'التاني') + ' بيضحك أكتر';
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + esc(top) + '</p>' +
+        '<p class="q__s">انت: ' + nf.format(a) + ' مرة<br>' + esc((S.partner && S.partner.name) || 'التاني') + ': ' + nf.format(b) + ' مرة</p>' +
+        '<p class="f2hint">بينحسب كل رسالة فيها «هههه» أو 😂 أو 🤣 — رسالة واحدة = مرة.</p></div>';
+    });
+  });
+
+  /* ================= 135 تحدي ٣٠ يوم ================= */
+  var CHAL = ['قولي حاجة بحبها فيك', 'ابعتلها فويس من غير مناسبة', 'صورة مع بعض النهارده', 'اطبخوا حاجة مع بعض', 'امشوا ٢٠ دقيقة من غير موبايل', 'اسألها سؤال جديد', 'قولها شكراً على حاجة صغيرة', 'بصوا لصور قديمة', 'ابعتلها أغنية', 'خطة خروجة الأسبوع'];
+  reg(135, 'تحدي ٣٠ يوم', 'بينا وعلاقتنا', function () {
+    var s = sheet('تحدي ٣٠ يوم', 'مهمة كل يوم، وعلّموا اللي خلص');
+    function done() { return (S.kv && S.kv.chal && S.kv.chal.done) || []; }
+    function paint() {
+      var d = done();
+      var today = Math.min(29, Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000) % 30);
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + nf.format(d.length) + ' من ٣٠ خلصوا</p>' +
+        '<div style="height:8px;border-radius:6px;background:#f2e4e7;overflow:hidden;margin:10px 0"><div style="height:100%;width:' + Math.round(d.length / 30 * 100) + '%;background:var(--rose)"></div></div>' +
+        '<p class="q__s">مهمة النهارده: ' + esc(CHAL[today % CHAL.length]) + '</p>' +
+        '<button class="add" id="ch-today">علّم النهارده خلص</button>' +
+        '<p class="f2hint">التقدم بيتحفظ للاتنين. المهام بتتكرر كل ١٠ أيام.</p></div>' +
+        '<div class="card"><p class="card__t">المهام</p>' + CHAL.map(function (t, i) { return '<div class="lbx__cm">' + (d.indexOf(i) >= 0 ? '✅ ' : '• ') + esc(t) + '</div>'; }).join('') + '</div>';
+      s.body.querySelector('#ch-today').onclick = function () {
+        var cur = done().slice();
+        if (cur.indexOf(today) < 0) cur.push(today);
+        setKv('chal', { done: cur }).then(function (ok) { if (ok) { paint(); toast('تمام'); } });
+      };
+    }
+    paint();
+  });
+
+  /* ================= 136 رسالة صباح ================= */
+  var MORNING = ['صباح الخير يا أحلى حاجة في يومي', 'صباحك سكر، قومي بقى', 'صباح الفل — النهارده يومك', 'صباح الورد يا ورد', 'صباح الخير، وحشتيني من امبارح'];
+  reg(136, 'رسالة صباح', 'بينا وعلاقتنا', function () {
+    var s = sheet('رسالة صباح', 'واحدة جاهزة تبعتها في ثانية');
+    var cur = MORNING[Math.floor(Math.random() * MORNING.length)];
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + esc(cur) + '</p>' +
+        '<div class="act"><button class="act__b" id="mg-send">ابعتها</button><button class="act__b" id="mg-new">واحدة تانية</button></div>' +
+        '<p class="f2hint">مفيش إرسال تلقائي — دي بتتبعت لما تدوس بس.</p></div>';
+      s.body.querySelector('#mg-send').onclick = function () { send(cur).then(function () { toast('اتبعتت'); }); };
+      s.body.querySelector('#mg-new').onclick = function () { cur = MORNING[Math.floor(Math.random() * MORNING.length)]; paint(); };
+    }
+    paint();
+  });
+
+  /* ================= 137 ملخص الشهر ================= */
+  reg(137, 'ملخص الشهر', 'بينا وعلاقتنا', function () {
+    loadMsgs().then(function () {
+      var s = sheet('ملخص الشهر', 'الشهر ده في أرقام');
+      var now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth(), 1);
+      var cur = S.msgs.filter(function (m) { return new Date(m.created_at) >= m0; });
+      var t = cur.filter(function (m) { return m.kind === 'text'; }).length;
+      var p = cur.filter(function (m) { return m.kind === 'photo' || m.kind === 'video'; }).length;
+      var v = cur.filter(function (m) { return m.kind === 'voice'; }).length;
+      var days = {};
+      cur.forEach(function (m) { var k = new Date(m.created_at).toDateString(); days[k] = (days[k] || 0) + 1; });
+      var best = Object.keys(days).sort(function (a, b) { return days[b] - days[a]; })[0];
+      var mine = cur.filter(function (m) { return m.sender === S.uid; }).length;
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + esc(monthName(monthKey(now.toISOString()))) + '</p>' +
+        '<p class="q__s">' + nf.format(t) + ' رسالة · ' + nf.format(p) + ' صورة · ' + nf.format(v) + ' فويس</p>' +
+        '<p class="q__s">انت بعتت ' + nf.format(mine) + ' والتاني ' + nf.format(cur.length - mine) + '</p>' +
+        (best ? '<p class="q__s">أكتر يوم كلام: ' + esc(new Date(best).toLocaleDateString('ar-EG')) + ' (' + nf.format(days[best]) + ' رسالة)</p>' : '') +
+        '<button class="add" id="ms-send" style="margin-top:8px">ابعت الملخص</button></div>';
+      s.body.querySelector('#ms-send').onclick = function () {
+        send('ملخص الشهر: ' + t + ' رسالة و' + p + ' صورة و' + v + ' فويس ♥').then(function () { toast('اتبعت'); });
+      };
+    });
+  });
+
+  /* ================= 138 أهداف سوا ================= */
+  reg(138, 'أهداف سوا', 'بينا وعلاقتنا', function () {
+    var s = sheet('أهداف سوا', 'هدف وهدفين، وعلّموا اللي خلص');
+    function goals() { return (S.kv && S.kv.goals && S.kv.goals.list) || []; }
+    function paint() {
+      var g = goals();
+      s.body.innerHTML = '<div class="card"><p class="card__t">هدف جديد</p>' +
+        '<input id="gl-in" type="text" placeholder="مثلاً: نحوش لرحلة" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px" />' +
+        '<button class="add" id="gl-add" style="margin-top:10px">ضيف هدف</button></div>' +
+        '<div class="card"><p class="card__t">الأهداف (' + nf.format(g.filter(function (x) { return !x.done; }).length) + ' مفتوح)</p>' +
+        (g.length ? g.map(function (x, i) {
+          return '<div class="f2row"><button class="f2row__b" data-gl="' + i + '" style="' + (x.done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + (x.done ? '✅ ' : '') + esc(x.t) + '</button></div>';
+        }).join('') : '<p class="q__s">مفيش أهداف</p>') + '</div>';
+      s.body.querySelector('#gl-add').onclick = function () {
+        var v = (s.body.querySelector('#gl-in').value || '').trim();
+        if (!v) return;
+        var cur = g.slice(); cur.push({ t: v.slice(0, 90), done: false });
+        setKv('goals', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتضاف'); } });
+      };
+      $$('[data-gl]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var cur = g.slice(); var i = parseInt(b.dataset.gl, 10);
+          cur[i].done = !cur[i].done;
+          setKv('goals', { list: cur }).then(paint);
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 139 تذكير تصالح ================= */
+  reg(139, 'تذكير تصالح', 'بينا وعلاقتنا', function () {
+    loadMsgs().then(function () {
+      var s = sheet('تذكير تصالح', 'لو السكوت طال، دي كلمة تفتح الكلام');
+      var last = S.msgs.length ? new Date(S.msgs[S.msgs.length - 1].created_at) : null;
+      var days = last ? Math.floor((Date.now() - last.getTime()) / 86400000) : 0;
+      var LINES = ['وحشتني، نتصالح؟', 'أنا مش عايز نفضل كده، تعال نتكلم', 'زعلي مش أهم منك', 'ممكن نتكلم بهدوء شوية؟'];
+      var cur = LINES[Math.floor(Math.random() * LINES.length)];
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (days >= 1 ? 'بقالكم ' + nf.format(days) + ' يوم من غير كلام' : 'الكلام لسه ماشي') + '</p>' +
+        '<p class="q__s">' + esc(cur) + '</p>' +
+        '<div class="act"><button class="act__b" id="rr-send">ابعتها</button><button class="act__b" id="rr-new">كلام تاني</button></div>' +
+        '<p class="f2hint">التنبيه ده بيظهرلك هنا بس، مفيش إشعار تلقائي.</p></div>';
+      s.body.querySelector('#rr-send').onclick = function () { send(cur).then(function () { toast('اتبعتت'); }); };
+      s.body.querySelector('#rr-new').onclick = function () { cur = LINES[Math.floor(Math.random() * LINES.length)]; s.el.remove(); openF(139); };
+    });
+  });
+
+  /* ================= 140 يوم مميز ================= */
+  reg(140, 'يوم مميز', 'بينا وعلاقتنا', function () {
+    var s = sheet('يوم مميز', 'حدد يوم وخلّينا نعدّ له');
+    function paint() {
+      var d = (S.kv && S.kv.bigday) || null;
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (d ? esc(d.n) : 'مفيش يوم محدد') + '</p>' +
+        (d ? '<p class="q__s">فاضل ' + nf.format(Math.max(0, Math.ceil((new Date(d.d + 'T00:00:00').getTime() - Date.now()) / 86400000))) + ' يوم</p>' : '<p class="q__s">حدد يوم مهم — فرح، سفر، ذكرى.</p>') +
+        '<input id="bd-n" type="text" placeholder="اسم اليوم" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:8px" />' +
+        '<input id="bd-d" type="date" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:8px" />' +
+        '<button class="add" id="bd-set" style="margin-top:10px">احفظ</button>' +
+        (d ? '<button class="add" id="bd-send" style="margin-top:8px">ابعت العدّاد</button>' : '') + '</div>';
+      s.body.querySelector('#bd-set').onclick = function () {
+        var n = (s.body.querySelector('#bd-n').value || '').trim();
+        var dd = s.body.querySelector('#bd-d').value;
+        if (!n || !dd) return toast('اكتب الاسم والتاريخ');
+        setKv('bigday', { n: n.slice(0, 60), d: dd }).then(function (ok) { if (ok) { paint(); toast('اتحفظ'); } });
+      };
+      var sb = s.body.querySelector('#bd-send');
+      if (sb) sb.onclick = function () { send('فاضل ' + Math.max(0, Math.ceil((new Date(d.d + 'T00:00:00').getTime() - Date.now()) / 86400000)) + ' يوم على ' + d.n + ' ♥').then(function () { toast('اتبعت'); }); };
+    }
+    paint();
+  });
+
 })();
