@@ -1480,4 +1480,389 @@
     paint();
   });
 
+
+  /* ================= أدوات الصور ================= */
+  function loadImg(url) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { res(im); };
+      im.onerror = function () { rej(new Error('load')); };
+      im.src = url;
+    });
+  }
+  async function signedOf(path) { return await mediaUrl(path); }
+  function downloadBlob(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function canvasToBlob(cv, type, q) { return new Promise(function (res) { cv.toBlob(res, type || 'image/jpeg', q || 0.9); }); }
+  async function uploadBlobToMedia(blob, ext) {
+    var path = S.room + '/' + crypto.randomUUID() + '.' + ext;
+    var r = await S.sb.storage.from('media').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    if (r.error) throw r.error;
+    return path;
+  }
+
+  /* ================= 141 كولاج ================= */
+  reg(141, 'كولاج', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('كولاج', '٤ صور في صورة واحدة — وتنزّلها');
+      var list = photoOnly().slice(-40).reverse();
+      var pick = [];
+      function paint() {
+        s.body.innerHTML = '<div class="card"><p class="card__t">اختار ٤ صور (' + nf.format(pick.length) + '/٤)</p>' +
+          (list.length ? rows(list, function (m) { return (pick.indexOf(m.media_path) >= 0 ? '✅ ' : '') + ago(m.created_at) + ' · ' + txtOf(m); }) : '<p class="q__s">مفيش صور</p>') +
+          '<button class="add" id="cl-go" style="margin-top:8px">اعمل الكولاج</button><p class="q__s" id="cl-st"></p></div>';
+        wire($$('.card', s.body)[0], list, function (m) {
+          var i = pick.indexOf(m.media_path);
+          if (i >= 0) pick.splice(i, 1); else if (pick.length < 4) pick.push(m.media_path);
+          paint();
+        });
+        s.body.querySelector('#cl-go').onclick = async function () {
+          if (!pick.length) return toast('اختار صورة واحدة على الأقل');
+          var st = s.body.querySelector('#cl-st');
+          st.textContent = 'بنجهز…';
+          var cv = document.createElement('canvas');
+          cv.width = 1080; cv.height = 1080;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fdf7f1'; ctx.fillRect(0, 0, 1080, 1080);
+          var n = pick.length, cols = n <= 1 ? 1 : 2, rowsN = Math.ceil(n / cols);
+          var w = 1080 / cols, h = 1080 / rowsN;
+          for (var i = 0; i < n; i++) {
+            try {
+              var u = await signedOf(pick[i]);
+              var im = await loadImg(u);
+              var sc = Math.max(w / im.width, h / im.height);
+              var dw = im.width * sc, dh = im.height * sc;
+              var cx = (i % cols) * w + (w - dw) / 2, cy = Math.floor(i / cols) * h + (h - dh) / 2;
+              ctx.save(); ctx.beginPath(); ctx.rect((i % cols) * w, Math.floor(i / cols) * h, w, h); ctx.clip();
+              ctx.drawImage(im, cx, cy, dw, dh); ctx.restore();
+            } catch (e) {}
+          }
+          var blob = await canvasToBlob(cv, 'image/jpeg', 0.9);
+          st.textContent = 'جاهز';
+          downloadBlob(blob, 'beina-collage.jpg');
+          toast('الكولاج اتنزل');
+        };
+      }
+      paint();
+    });
+  });
+
+  /* ================= 142 إطارات ================= */
+  reg(142, 'إطارات', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('إطارات', 'إطار حوالين الصورة وتنزّلها');
+      var list = photoOnly().slice(-40).reverse();
+      var cur = null, style = 'heart';
+      function paint() {
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (cur ? 'الصورة' : 'اختار صورة') + '</p>' +
+          (cur ? '<div class="shot" style="margin:8px 0"><img data-mp="' + esc(cur) + '" alt="" /></div>' : '') +
+          '<div class="act" style="flex-wrap:wrap;gap:6px">' + [['heart', 'قلوب'], ['gold', 'ذهبي'], ['soft', 'وردي ناعم']].map(function (x) {
+            return '<button class="act__b" data-fr="' + x[0] + '" style="' + (style === x[0] ? 'background:#f5e7ea' : '') + '">' + x[1] + '</button>';
+          }).join('') + '</div>' +
+          '<button class="add" id="fr-go" style="margin-top:10px">اعمل الإطار</button></div>' +
+          '<div class="card"><p class="card__t">الصور</p>' + (list.length ? rows(list, function (m) { return ago(m.created_at) + ' · ' + txtOf(m); }) : '<p class="q__s">مفيش صور</p>') + '</div>';
+        fillImgs(s.body);
+        $$('[data-fr]', s.body).forEach(function (b) { b.onclick = function () { style = b.dataset.fr; paint(); }; });
+        wire($$('.card', s.body)[1], list, function (m) { cur = m.media_path; paint(); });
+        s.body.querySelector('#fr-go').onclick = async function () {
+          if (!cur) return toast('اختار صورة');
+          var u = await signedOf(cur);
+          var im = await loadImg(u);
+          var pad = 60;
+          var cv = document.createElement('canvas');
+          cv.width = im.width + pad * 2; cv.height = im.height + pad * 2;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = style === 'gold' ? '#c9a35a' : style === 'soft' ? '#f7ece1' : '#fbf0f2';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(im, pad, pad);
+          if (style === 'heart') {
+            ctx.fillStyle = '#b3566a'; ctx.font = (pad * 0.8) + 'px serif';
+            ['♥', '♥', '♥', '♥'].forEach(function (ch, i) {
+              var x = i % 2 ? cv.width - pad * 0.7 : pad * 0.2;
+              var y = i < 2 ? pad * 0.8 : cv.height - pad * 0.25;
+              ctx.fillText(ch, x, y);
+            });
+          }
+          var blob = await canvasToBlob(cv, 'image/jpeg', 0.92);
+          downloadBlob(blob, 'beina-frame.jpg');
+          toast('اتنزلت');
+        };
+      }
+      paint();
+    });
+  });
+
+  /* ================= 143 تعديل سريع ================= */
+  var QUICKF = [['none', 'زي ما هي'], ['saturate(1.2) contrast(1.05) sepia(.1)', 'دافي'], ['grayscale(1)', 'أبيض وأسود'], ['saturate(1.3) hue-rotate(-10deg)', 'حالم']];
+  reg(143, 'تعديل سريع', 'أدوات الصور', function () {
+    var s = sheet('تعديل سريع', 'صورة من جهازك، فلتر، وبعتها');
+    var file = null, f = 'none', cap = '';
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">صورة</p>' +
+        (file ? '<div class="shot" style="margin:8px 0"><img id="qf-prev" alt="" /></div>' : '<p class="q__s">اختار صورة من جهازك</p>') +
+        '<input type="file" id="qf-file" accept="image/*" hidden />' +
+        '<button class="add" id="qf-pick">' + (file ? 'غيّر الصورة' : 'اختار صورة') + '</button>' +
+        '<div class="act" style="flex-wrap:wrap;gap:6px;margin-top:10px">' + QUICKF.map(function (x) {
+          return '<button class="act__b" data-qf="' + esc(x[0]) + '" style="' + (f === x[0] ? 'background:#f5e7ea' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        '<input id="qf-cap" type="text" placeholder="تعليق (اختياري)" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px" />' +
+        '<button class="add" id="qf-send" style="margin-top:10px">ابعت في الشات</button>' +
+        '<p class="f2hint">الفلتر بيتطبق على الصورة قبل الرفع، فالتاني بيشوفها معدّلة.</p></div>';
+      var prev = s.body.querySelector('#qf-prev');
+      if (prev && file) { prev.src = URL.createObjectURL(file); prev.style.filter = f; }
+      s.body.querySelector('#qf-pick').onclick = function () { s.body.querySelector('#qf-file').click(); };
+      s.body.querySelector('#qf-file').onchange = function () { file = this.files && this.files[0]; if (file) paint(); };
+      $$('[data-qf]', s.body).forEach(function (b) { b.onclick = function () { f = b.dataset.qf; paint(); }; });
+      s.body.querySelector('#qf-send').onclick = async function () {
+        if (!file) return toast('اختار صورة');
+        var capv = (s.body.querySelector('#qf-cap').value || '').trim();
+        var u = URL.createObjectURL(file);
+        var im = await loadImg(u);
+        var maxS = 1600, sc = Math.min(1, maxS / Math.max(im.width, im.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+        var ctx = cv.getContext('2d');
+        ctx.filter = f;
+        ctx.drawImage(im, 0, 0, cv.width, cv.height);
+        var blob = await canvasToBlob(cv, 'image/jpeg', 0.86);
+        try {
+          var path = await uploadBlobToMedia(blob, 'jpg');
+          await sendK('photo', capv);
+          var last = S.msgs[S.msgs.length - 1];
+          if (last) {
+            await S.sb.from('messages').update({ media_path: path, media_mime: 'image/jpeg' }).eq('id', last.id);
+          }
+          toast('اتبعتت');
+          s.el.remove();
+        } catch (e) { toast('مش عارفة أرفعها'); }
+      };
+    }
+    paint();
+  });
+
+  /* ================= 144 ضغط الصور ================= */
+  reg(144, 'ضغط الصور', 'أدوات الصور', function () {
+    var s = sheet('ضغط الصور', 'صوّر وابعت بحجم أصغر');
+    var file = null, q = 0.6;
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">الجودة</p>' +
+        '<div class="act" style="gap:6px">' + [[0.4, 'أصغر'], [0.6, 'متوسط'], [0.8, 'أعلى']].map(function (x) {
+          return '<button class="act__b" data-cq="' + x[0] + '" style="' + (Math.abs(q - x[0]) < 0.01 ? 'background:#f5e7ea' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        '<input type="file" id="cp-file" accept="image/*" hidden />' +
+        '<button class="add" id="cp-pick" style="margin-top:10px">' + (file ? 'صورة تانية' : 'اختار صورة') + '</button>' +
+        '<p class="q__s" id="cp-info" style="margin-top:8px">' + (file ? esc(Math.round(file.size / 1024)) + ' كيلوبايت قبل' : 'مفيش صورة') + '</p>' +
+        '<button class="add" id="cp-send">اضغط وابعت</button></div>';
+      s.body.querySelector('#cp-pick').onclick = function () { s.body.querySelector('#cp-file').click(); };
+      s.body.querySelector('#cp-file').onchange = function () { file = this.files && this.files[0]; if (file) paint(); };
+      $$('[data-cq]', s.body).forEach(function (b) { b.onclick = function () { q = parseFloat(b.dataset.cq); paint(); }; });
+      s.body.querySelector('#cp-send').onclick = async function () {
+        if (!file) return toast('اختار صورة');
+        var im = await loadImg(URL.createObjectURL(file));
+        var sc = Math.min(1, 1280 / Math.max(im.width, im.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        var blob = await canvasToBlob(cv, 'image/jpeg', q);
+        try {
+          var path = await uploadBlobToMedia(blob, 'jpg');
+          await sendK('photo', '');
+          var last = S.msgs[S.msgs.length - 1];
+          if (last) await S.sb.from('messages').update({ media_path: path, media_mime: 'image/jpeg' }).eq('id', last.id);
+          toast('اتبعتت (' + Math.round(blob.size / 1024) + ' كيلوبايت)');
+          s.el.remove();
+        } catch (e) { toast('الرفع فشل'); }
+      };
+    }
+    paint();
+  });
+
+  /* ================= 145 بحث في الصور ================= */
+  reg(145, 'بحث في الصور', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('بحث في الصور', 'دوّر بتعليق الصورة أو بتاريخها');
+      var list = photoOnly().reverse();
+      function paint(q) {
+        var hit = list.filter(function (m) {
+          if (!q) return true;
+          var t = (m.body || '') + ' ' + new Date(m.created_at).toLocaleDateString('ar-EG') + ' ' + monthName(monthKey(m.created_at));
+          return t.indexOf(q) >= 0;
+        });
+        s.body.innerHTML = '<input id="ps-q" type="text" placeholder="كلمة من التعليق أو شهر…" value="' + esc(q || '') + '" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-bottom:10px" />' +
+          '<p class="f2hint">' + nf.format(hit.length) + ' صورة</p>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">' + hit.slice(0, 60).map(function (m) {
+            return '<div class="shot" style="aspect-ratio:1"><img data-mp="' + esc(m.media_path) + '" alt="" /></div>';
+          }).join('') + '</div>';
+        fillImgs(s.body);
+        var inp = s.body.querySelector('#ps-q');
+        inp.oninput = function () { var v = this.value.trim(); paint(v); var i2 = s.body.querySelector('#ps-q'); i2.focus(); i2.setSelectionRange(v.length, v.length); };
+      }
+      paint('');
+    });
+  });
+
+  /* ================= 146 تنظيم بالتاريخ ================= */
+  reg(146, 'تنظيم بالتاريخ', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('تنظيم بالتاريخ', 'كل صوركم مقسّمة بالشهر');
+      var by = {};
+      photoOnly().forEach(function (m) { var k = monthKey(m.created_at); (by[k] = by[k] || []).push(m); });
+      var keys = Object.keys(by).sort().reverse();
+      if (!keys.length) { s.body.innerHTML = '<p class="f2hint">مفيش صور.</p>'; return; }
+      s.body.innerHTML = keys.map(function (k) {
+        return '<div class="f2grp">' + esc(monthName(k)) + ' · ' + nf.format(by[k].length) + ' صورة</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">' + by[k].slice(0, 12).map(function (m) {
+            return '<div class="shot" style="aspect-ratio:1"><img data-mp="' + esc(m.media_path) + '" alt="" /></div>';
+          }).join('') + '</div>';
+      }).join('');
+      fillImgs(s.body);
+    });
+  });
+
+  /* ================= 147 مشاركة ألبوم ================= */
+  reg(147, 'مشاركة ألبوم', 'أدوات الصور', function () {
+    var s = sheet('مشاركة ألبوم', 'ابعت صور من جهازك للتاني في الشات');
+    var files = [];
+    s.body.innerHTML = '<div class="card"><p class="card__t">صور للرفع</p>' +
+      '<input type="file" id="sh-file" accept="image/*" multiple hidden />' +
+      '<button class="add" id="sh-pick">اختار صور</button>' +
+      '<p class="q__s" id="sh-info" style="margin-top:8px">مفيش صور مختارة</p>' +
+      '<button class="add" id="sh-go">ابعتهم</button>' +
+      '<p class="f2hint">الصور بتترفع على نفس المكان المتخزنة فيه صوركم، والتاني بيشوفها في الشات. مفيش لينك مشاركة عام (ده محتاج سيرفر).</p></div>';
+    s.body.querySelector('#sh-pick').onclick = function () { s.body.querySelector('#sh-file').click(); };
+    s.body.querySelector('#sh-file').onchange = function () {
+      files = Array.prototype.slice.call(this.files || []);
+      s.body.querySelector('#sh-info').textContent = files.length ? files.length + ' صورة مختارة' : 'مفيش صور مختارة';
+    };
+    s.body.querySelector('#sh-go').onclick = async function () {
+      if (!files.length) return toast('اختار صور');
+      for (var i = 0; i < files.length; i++) {
+        try {
+          var im = await loadImg(URL.createObjectURL(files[i]));
+          var sc = Math.min(1, 1600 / Math.max(im.width, im.height));
+          var cv = document.createElement('canvas');
+          cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          var blob = await canvasToBlob(cv, 'image/jpeg', 0.85);
+          var path = await uploadBlobToMedia(blob, 'jpg');
+          await sendK('photo', '');
+          var last = S.msgs[S.msgs.length - 1];
+          if (last) await S.sb.from('messages').update({ media_path: path, media_mime: 'image/jpeg' }).eq('id', last.id);
+        } catch (e) {}
+        s.body.querySelector('#sh-info').textContent = 'اتبعت ' + (i + 1) + ' من ' + files.length;
+      }
+      toast('خلص الرفع');
+      s.el.remove();
+    };
+  });
+
+  /* ================= 148 طباعة ألبوم ================= */
+  reg(148, 'طباعة ألبوم', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('طباعة ألبوم', 'صفحة فيها صوركم تطبعها PDF من المتصفح');
+      var list = photoOnly().slice(-24).reverse();
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + nf.format(list.length) + ' صورة</p>' +
+        '<p class="q__s">هيفتح صفحة فيها الصور، وبعدها من مشاركة المتصفح اختار «طباعة» وحوّلها PDF.</p>' +
+        '<button class="add" id="pr-go">افتح صفحة الطباعة</button></div>';
+      s.body.querySelector('#pr-go').onclick = async function () {
+        var w = window.open('', '_blank');
+        if (!w) return toast('المتصفح منع الفتح');
+        var html = '<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ألبوم بينا</title><style>body{font-family:system-ui;background:#fff;margin:0;padding:16px}img{width:48%;margin:1%;border-radius:10px}h1{font-size:20px;text-align:center}</style></head><body><h1>ألبوم بينا ♥</h1>';
+        for (var i = 0; i < list.length; i++) {
+          var u = await signedOf(list[i].media_path);
+          if (u) html += '<img src="' + u + '" />';
+        }
+        html += '</body></html>';
+        w.document.write(html);
+        w.document.close();
+      };
+    });
+  });
+
+  /* ================= 149 خلفية من صورة ================= */
+  reg(149, 'خلفية من صورة', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('خلفية من صورة', 'صورة من ذكرياتكم تبقى خلفية الشات');
+      var list = photoOnly().slice(-40).reverse();
+      function paint() {
+        var cur = localStorage.getItem('b2_bg') || '';
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (cur ? 'في خلفية متظبطة' : 'مفيش خلفية') + '</p>' +
+          '<div class="act"><button class="act__b" id="bg-off">شيلها</button></div>' +
+          '<p class="f2hint">الخلفية بتتظبط على الجهاز ده بس.</p></div>' +
+          '<div class="card"><p class="card__t">اختار صورة</p>' + (list.length ? rows(list, function (m) { return ago(m.created_at) + ' · ' + txtOf(m); }) : '<p class="q__s">مفيش صور</p>') + '</div>';
+        s.body.querySelector('#bg-off').onclick = function () {
+          localStorage.removeItem('b2_bg');
+          var msgs = document.getElementById('msgs');
+          if (msgs) { msgs.style.backgroundImage = ''; }
+          paint(); toast('اتشالت');
+        };
+        wire($$('.card', s.body)[1], list, async function (m) {
+          var u = await signedOf(m.media_path);
+          if (!u) return toast('الصورة مش موجودة');
+          localStorage.setItem('b2_bg', u);
+          var msgs = document.getElementById('msgs');
+          if (msgs) { msgs.style.backgroundImage = 'url(' + u + ')'; msgs.style.backgroundSize = 'cover'; msgs.style.backgroundPosition = 'center'; }
+          paint(); toast('اتظبطت');
+        });
+      }
+      paint();
+      try {
+        var bg = localStorage.getItem('b2_bg');
+        var msgs = document.getElementById('msgs');
+        if (bg && msgs) { msgs.style.backgroundImage = 'url(' + bg + ')'; msgs.style.backgroundSize = 'cover'; msgs.style.backgroundPosition = 'center'; }
+      } catch (e) {}
+    });
+  });
+
+  /* ================= 150 ملصقات على الصور ================= */
+  reg(150, 'ملصقات على الصور', 'أدوات الصور', function () {
+    loadMsgs().then(function () {
+      var s = sheet('ملصقات على الصور', 'اكتب أو حط إيموجي على صورة ونزّلها');
+      var list = photoOnly().slice(-30).reverse();
+      var cur = null, sticker = '♥', text = '';
+      function paint() {
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (cur ? 'الصورة' : 'اختار صورة') + '</p>' +
+          (cur ? '<div class="shot" style="margin:8px 0"><img data-mp="' + esc(cur) + '" alt="" /></div>' : '') +
+          '<div class="act" style="flex-wrap:wrap;gap:6px">' + ['♥', '😍', '🎉', '☕'].map(function (e) {
+            return '<button class="act__b" data-sk="' + e + '" style="' + (sticker === e ? 'background:#f5e7ea' : '') + '">' + e + '</button>';
+          }).join('') + '</div>' +
+          '<input id="st-t" type="text" placeholder="كلام على الصورة (اختياري)" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px" />' +
+          '<button class="add" id="st-go" style="margin-top:10px">نزّل الصورة</button></div>' +
+          '<div class="card"><p class="card__t">الصور</p>' + (list.length ? rows(list, function (m) { return ago(m.created_at) + ' · ' + txtOf(m); }) : '<p class="q__s">مفيش صور</p>') + '</div>';
+        fillImgs(s.body);
+        $$('[data-sk]', s.body).forEach(function (b) { b.onclick = function () { sticker = b.dataset.sk; paint(); }; });
+        wire($$('.card', s.body)[1], list, function (m) { cur = m.media_path; paint(); });
+        s.body.querySelector('#st-go').onclick = async function () {
+          if (!cur) return toast('اختار صورة');
+          var t = (s.body.querySelector('#st-t').value || '').trim();
+          var u = await signedOf(cur);
+          var im = await loadImg(u);
+          var cv = document.createElement('canvas');
+          cv.width = im.width; cv.height = im.height;
+          var ctx = cv.getContext('2d');
+          ctx.drawImage(im, 0, 0);
+          ctx.font = Math.round(cv.width * 0.16) + 'px serif';
+          ctx.fillText(sticker, cv.width * 0.04, cv.height * 0.2);
+          if (t) {
+            ctx.font = 'bold ' + Math.round(cv.width * 0.055) + 'px system-ui';
+            ctx.fillStyle = 'rgba(0,0,0,.45)';
+            var tw = ctx.measureText(t).width;
+            ctx.fillRect(cv.width * 0.04 - 8, cv.height * 0.86 - Math.round(cv.width * 0.06), tw + 16, Math.round(cv.width * 0.085));
+            ctx.fillStyle = '#fff';
+            ctx.fillText(t, cv.width * 0.04, cv.height * 0.86);
+          }
+          var blob = await canvasToBlob(cv, 'image/jpeg', 0.9);
+          downloadBlob(blob, 'beina-sticker.jpg');
+          toast('اتنزلت');
+        };
+      }
+      paint();
+    });
+  });
+
 })();
