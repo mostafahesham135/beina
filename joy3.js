@@ -174,20 +174,37 @@
   });
 
   V.reg(297, 'فاجئني', 'لمسات', function () {
-    V.wrap('فاجئني', 'حاجة تعملها دلوقتي', function (s) {
-      var IDEAS = [
-        'ابعتله حاجة وحشتك من غير مناسبة.',
-        'افتح الذكريات واختار صورة قديمة وابعتلها.',
+    V.wrap('فاجئني', 'رسالة جاهزة تبعتها، أو فكرة تعملها', function (s) {
+      var LINES = [
+        'فكرت فيك دلوقتي من غير أي مناسبة 🤍',
+        'لو يومي كله كان زحمة، انت الحاجة الحلوة فيه.',
+        'وحشتني وأنا لسه مكلمك.',
+        'انت أحلى حاجة حصلتلي من غير ترتيب.',
+        'لسه بفكر في آخر مرة ضحكنا فيها.',
+        'لو الدنيا كلها مزعجة، انت المكان الهادي.'
+      ];
+      var TODOS = [
+        'افتح الذكريات واختار صورة قديمة وابعتها.',
         'اسأله سؤال مش متوقع: أحلى يوم في السنة اللي فاتت؟',
         'ابعت فويس قصير — الصوت بيفرق.',
         'اكتب ٣ حاجات بتحبها فيه.',
         'خد صورة لحاجة بتفكرك فيه وابعتها.',
-        'اقترح خروجة الأسبوع الجاي.',
-        'ابعتله أغنية بتفكرك بيه.'
+        'اقترح خروجة الأسبوع الجاي.'
       ];
-      s.body.innerHTML = V.card('فكرة', '<p style="font-size:16px;line-height:1.9;color:var(--ink);margin:6px 0">' + V.esc(IDEAS[Math.floor(Math.random() * IDEAS.length)]) + '</p>') +
-        V.btn('فكرة تانية', 'v3s9') + V.note('أفكار مكتوبة جوه الأبلكيشن — مش بتيجي من النت.');
-      document.getElementById('v3s9').onclick = function () { s.el.remove(); V.open(297); };
+      function paint() {
+        s.body.innerHTML = V.card('رسالة تبعتها', '<p style="font-size:16px;line-height:1.9;color:var(--ink);margin:6px 0" id="v3jl">' + V.esc(LINES[Math.floor(Math.random() * LINES.length)]) + '</p>' +
+          '<div class="f2sw" style="margin-top:10px"><button id="v3js">ابعتها</button><button id="v3jn">واحدة تانية</button></div>' +
+          V.note('دي رسالة جاهزة بتتبعت زي ما هي.')) +
+          V.card('فكرة تعملها', '<p style="font-size:15px;line-height:1.9;color:var(--ink);margin:6px 0" id="v3jt">' + V.esc(TODOS[Math.floor(Math.random() * TODOS.length)]) + '</p>' +
+            '<button class="add" id="v3jn2" style="margin-top:8px">فكرة تانية</button>' + V.note('دي حاجة تعملها انت — مش رسالة بتتبعت.'));
+        document.getElementById('v3jn').onclick = function () { document.getElementById('v3jl').textContent = LINES[Math.floor(Math.random() * LINES.length)]; };
+        document.getElementById('v3jn2').onclick = function () { document.getElementById('v3jt').textContent = TODOS[Math.floor(Math.random() * TODOS.length)]; };
+        document.getElementById('v3js').onclick = function () {
+          var txt = document.getElementById('v3jl').textContent;
+          V.send(txt).then(function (r) { V.toast(r ? 'اتبعتت' : 'مبعتتش، جرّب تاني'); if (r) s.el.remove(); });
+        };
+      }
+      paint();
     });
   });
 
