@@ -26,7 +26,7 @@
   }
   function ask(title, val) {
     return new Promise(function (res) {
-      var m = document.createElement('div'); m.className = 'modal';
+      var m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = '70';
       m.innerHTML = '<div class="modal__card"><p>' + esc(title) + '</p>' +
         '<textarea id="x-at" rows="3" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin:6px 0 12px"></textarea>' +
         '<div class="act"><button class="act__b" id="x-ok">تمام</button><button class="act__b" id="x-no">لأ</button></div></div>';
@@ -39,7 +39,7 @@
   }
   function askYes(title, yes) {
     return new Promise(function (res) {
-      var m = document.createElement('div'); m.className = 'modal';
+      var m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = '70';
       m.innerHTML = '<div class="modal__card"><p>' + esc(title) + '</p><div class="act"><button class="act__b" id="x-y">' + esc(yes || 'تمام') + '</button><button class="act__b" id="x-n">لأ</button></div></div>';
       document.body.appendChild(m);
       m.querySelector('#x-y').onclick = function () { m.remove(); res(true); };
