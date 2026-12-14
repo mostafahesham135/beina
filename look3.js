@@ -357,11 +357,11 @@
     });
   });
 
-  V.reg(256, 'صفحة الشرح أنضف', 'شكل أنضف', function () {
-    V.wrap('صفحة الشرح أنضف', 'الصفحة اللي بتبعتها للعميل', function (s) {
+  V.reg(256, 'صفحة الشرح', 'شكل أنضف', function () {
+    V.wrap('صفحة الشرح', 'الصفحة اللي بتبعتها للعميل', function (s) {
       s.body.innerHTML = V.card('الصفحة', '<div class="v3k"><span>اللينك</span><b style="font-size:11px">beina/sell-page.html</b></div>' +
         V.btn('افتحها', 'v3sp1')) +
-        V.note('صفحة الشرح اتظبطت: كلام أقصر، أقسام أوضح، وزرار واتساب في الآخر. اللينك هو اللي تبعته للعميل.');
+        V.note('دي الصفحة الحالية زي ما هي. مفيش تعديل اتعمل عليها في الدفعة دي — التعديل لسه مطلوب لو حبيت.');
       document.getElementById('v3sp1').onclick = function () { window.open('https://mostafahesham135.github.io/beina/sell-page.html', '_blank'); };
     });
   });
