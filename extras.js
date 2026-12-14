@@ -922,4 +922,310 @@
     });
   });
 
+
+  /* ================= أدوات الألعاب ================= */
+  function sendK(kind, body) {
+    var row = { room: S.room, sender: S.uid, sender_name: (S.me && S.me.name) || '', kind: kind, body: body, reply_id: null };
+    return S.sb.from('messages').insert(row).select().single().then(function (r) {
+      if (r.error) { toast('مبعتتش، جرّب تاني'); return null; }
+      S.msgs.push(r.data);
+      return r.data;
+    });
+  }
+  function gameMsgs(prefix) {
+    return S.msgs.filter(function (m) { return m.kind === 'game' && (m.body || '').indexOf(prefix) === 0; });
+  }
+  function scoreAdd(n) {
+    var sc = (S.kv && S.kv.scores && S.kv.scores.map) || {};
+    sc[S.uid] = (sc[S.uid] || 0) + n;
+    return setKv('scores', { map: sc });
+  }
+  function myScore() { var sc = (S.kv && S.kv.scores && S.kv.scores.map) || {}; return sc[S.uid] || 0; }
+  function partnerScore() { var sc = (S.kv && S.kv.scores && S.kv.scores.map) || {}; return (S.partner && sc[S.partner.uid]) || 0; }
+
+  /* ================= 121 إكس أو ================= */
+  reg(121, 'إكس أو', 'ألعاب', function () {
+    loadMsgs().then(function () {
+      var s = sheet('إكس أو', 'كل حركة بتوصل للتاني في الشات');
+      function state() {
+        var g = gameMsgs('XO:').slice(-1)[0];
+        if (!g) return { b: '---------', last: null };
+        try { var d = JSON.parse(g.body.slice(3)); return { b: d.b || '---------', last: g.sender }; } catch (e) { return { b: '---------', last: g.sender }; }
+      }
+      function starter() {
+        var gm = gameMsgs('XO:');
+        for (var i = gm.length - 1; i >= 0; i--) {
+          try { var d = JSON.parse(gm[i].body.slice(3)); if ((d.b || '').replace(/-/g, '') === '') return gm[i].sender; } catch (e) {}
+        }
+        return gm.length ? gm[0].sender : S.uid;
+      }
+      function winner(b) {
+        var L = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+        for (var i = 0; i < L.length; i++) {
+          var a = b[L[i][0]], c = b[L[i][1]], d = b[L[i][2]];
+          if (a !== '-' && a === c && c === d) return a;
+        }
+        return b.indexOf('-') < 0 ? 'draw' : null;
+      }
+      function paint() {
+        var st = state(), b = st.b, w = winner(b);
+        var mine = starter() === S.uid ? 'X' : 'O';
+        var turnIsMine = !w && (!st.last || st.last !== S.uid);
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (w === 'draw' ? 'تعادل' : w ? 'كسب ' + (w === mine ? 'انت' : (S.partner && S.partner.name) || 'التاني') : turnIsMine ? 'دورك (' + mine + ')' : 'دور التاني (' + (mine === 'X' ? 'O' : 'X') + ')') + '</p>' +
+          '<div id="xo" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0">' +
+          b.split('').map(function (c, i) {
+            return '<button data-c="' + i + '" style="aspect-ratio:1;border-radius:14px;background:#f9f1f2;font-size:28px;font-family:var(--disp);color:var(--rose2)">' + (c === '-' ? '' : c) + '</button>';
+          }).join('') + '</div>' +
+          '<button class="add" id="xo-new">لعبة جديدة</button>' +
+          '<p class="f2hint">انت X والتاني O. اللعبة بتتحفظ في الشات، فأي واحد يفتح يلاقي الدور.</p></div>';
+        $$('[data-c]', s.body).forEach(function (btn) {
+          btn.onclick = function () {
+            var st2 = state(), b2 = st2.b;
+            if (winner(b2)) return toast('اللعبة خلصت');
+            if (st2.last === S.uid) return toast('دور التاني');
+            var i = parseInt(btn.dataset.c, 10);
+            if (b2[i] !== '-') return;
+            var arr = b2.split('');
+            arr[i] = starter() === S.uid ? 'X' : 'O';
+            var nb = arr.join('');
+            var w2 = winner(nb);
+            sendK('game', 'XO:' + JSON.stringify({ b: nb })).then(function () { paint(); });
+            if (w2 && w2 !== 'draw') scoreAdd(3);
+          };
+        });
+        s.body.querySelector('#xo-new').onclick = function () {
+          sendK('game', 'XO:' + JSON.stringify({ b: '---------' })).then(function () { paint(); });
+        };
+      }
+      paint();
+    });
+  });
+
+  /* ================= 122 ذاكرة أرقام ================= */
+  reg(122, 'ذاكرة أرقام', 'ألعاب', function () {
+    var s = sheet('ذاكرة أرقام', 'شوف الرقم واحفظه، واكتبه');
+    var seq = '', level = 0, showing = false;
+    function start() {
+      level = 1; seq = String(Math.floor(Math.random() * 9) + 1); paint();
+    }
+    function paint(msg) {
+      s.body.innerHTML = '<div class="card"><p class="card__t">مرحلة ' + nf.format(level) + '</p>' +
+        '<p class="q__s" style="font-size:34px;letter-spacing:.12em;direction:ltr;text-align:center;font-family:var(--disp)">' + (showing ? seq : '••••') + '</p>' +
+        (msg ? '<p class="q__s">' + esc(msg) + '</p>' : '') +
+        '<input id="mn-in" type="text" inputmode="numeric" placeholder="اكتب الرقم" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:18px;direction:ltr;text-align:center" />' +
+        '<div class="act" style="margin-top:10px"><button class="act__b" id="mn-show">شوف الرقم</button><button class="act__b" id="mn-ok">تأكيد</button></div>' +
+        '<p class="f2hint">أعلى نتيجة عندك: ' + nf.format(ls('mnbest', 0)) + '</p></div>';
+      s.body.querySelector('#mn-show').onclick = function () {
+        showing = true; paint();
+        setTimeout(function () { showing = false; paint(); }, 1800);
+      };
+      s.body.querySelector('#mn-ok').onclick = function () {
+        var v = (s.body.querySelector('#mn-in').value || '').trim();
+        if (v === seq) {
+          level++;
+          seq += String(Math.floor(Math.random() * 9) + 1);
+          showing = true; paint('صح! الرقم الجديد أهو');
+          setTimeout(function () { showing = false; paint(); }, 2200);
+          if (level - 1 > ls('mnbest', 0)) lss('mnbest', level - 1);
+        } else {
+          var best = ls('mnbest', 0);
+          sendK('game', 'لعبة ذاكرة: وصلت لمرحلة ' + nf.format(level - 1) + ' (أعلى نتيجة ' + nf.format(best) + ')').then(function () {});
+          scoreAdd(level - 1);
+          paint('غلط. الرقم كان ' + seq + ' — بدأنا من الأول');
+          level = 0;
+        }
+      };
+    }
+    start();
+  });
+
+  /* ================= 123 من سيربح ================= */
+  var QUIZ = [
+    { q: 'إيه أطول نهر في العالم؟', o: ['النيل', 'الأمازون', 'دجلة'], a: 0 },
+    { q: 'عاصمة المغرب؟', o: ['الدار البيضاء', 'الرباط', 'فاس'], a: 1 },
+    { q: 'كام محافظة في مصر؟', o: ['٢٥', '٢٧', '٣٠'], a: 1 },
+    { q: 'أكبر كوكب في المجموعة الشمسية؟', o: ['زحل', 'المشتري', 'نبتون'], a: 1 },
+    { q: 'الهرم الأكبر بناه؟', o: ['خوفو', 'خفرع', 'منقرع'], a: 0 },
+    { q: 'أسرع حيوان بري؟', o: ['الأسد', 'الفهد', 'الحصان'], a: 1 },
+    { q: 'عدد أيام السنة الكبيسة؟', o: ['٣٦٥', '٣٦٦', '٣٦٤'], a: 1 },
+    { q: 'أطول سورة في القرآن؟', o: ['البقرة', 'آل عمران', 'النساء'], a: 0 }
+  ];
+  reg(123, 'من سيربح', 'ألعاب', function () {
+    var s = sheet('من سيربح', '٨ أسئلة، وكل صح نقطة');
+    var i = 0, pts = 0;
+    function paint() {
+      if (i >= QUIZ.length) {
+        sendK('game', 'من سيربح: جبت ' + nf.format(pts) + ' من ' + nf.format(QUIZ.length)).then(function () {});
+        scoreAdd(pts);
+        s.body.innerHTML = '<div class="card"><p class="card__t">خلصت</p><p class="q__s">جبت ' + nf.format(pts) + ' من ' + nf.format(QUIZ.length) + '</p><button class="add" id="qz-again">العب تاني</button></div>';
+        s.body.querySelector('#qz-again').onclick = function () { i = 0; pts = 0; paint(); };
+        return;
+      }
+      var q = QUIZ[i];
+      s.body.innerHTML = '<div class="card"><p class="card__t">سؤال ' + nf.format(i + 1) + ' من ' + nf.format(QUIZ.length) + '</p>' +
+        '<p class="q__s" style="font-size:16px">' + esc(q.q) + '</p>' +
+        q.o.map(function (o, k) { return '<button class="add" data-qo="' + k + '" style="display:block;width:100%;text-align:right;margin-top:8px">' + esc(o) + '</button>'; }).join('') + '</div>';
+      $$('[data-qo]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          if (parseInt(b.dataset.qo, 10) === q.a) { pts++; toast('صح'); } else toast('غلط');
+          i++; paint();
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 124 كلمات ================= */
+  reg(124, 'كلمات', 'ألعاب', function () {
+    loadMsgs().then(function () {
+      var s = sheet('كلمات', 'كل كلمة تبدأ بآخر حرف من اللي قبلها');
+      function last() {
+        var all = S.msgs.filter(function (m) { return m.kind === 'game' && (m.body || '').indexOf('كلمة:') === 0; });
+        return all.slice(-1)[0] || null;
+      }
+      function paint(msg) {
+        var m = last();
+        var word = m ? (m.body.slice(5) || '').trim() : '';
+        var need = word ? word.slice(-1) : '';
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (word ? 'الكلمة: ' + esc(word) : 'ابدأ انت') + '</p>' +
+          (word ? '<p class="q__s">لازم تبدأ بحرف «' + esc(need) + '» — ' + esc(who(m)) + ' · ' + esc(ago(m.created_at)) + '</p>' : '<p class="q__s">اكتب أول كلمة وابعت</p>') +
+          (msg ? '<p class="q__s">' + esc(msg) + '</p>' : '') +
+          '<input id="wd-in" type="text" placeholder="كلمة" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:16px" />' +
+          '<button class="add" id="wd-go" style="margin-top:10px">ابعت</button></div>';
+        s.body.querySelector('#wd-go').onclick = function () {
+          var v = (s.body.querySelector('#wd-in').value || '').trim();
+          if (!v) return;
+          if (need && v.charAt(0) !== need) return toast('لازم تبدأ بحرف ' + need);
+          sendK('game', 'كلمة: ' + v).then(function () { paint(); });
+        };
+      }
+      paint();
+    });
+  });
+
+  /* ================= 125 أكمل الجملة ================= */
+  var FILL = ['أحلى حاجة في يومي…', 'لو سافرنا بكرة…', 'أول مرة شفتك…', 'بحب فيك…', 'حاجة نفسي نعملها قبل آخر السنة…', 'أكتر لحظة بضحك فيها…', 'لو رجع بنا الزمن…', 'حاجة صغيرة بتفرحني…'];
+  reg(125, 'أكمل الجملة', 'ألعاب', function () {
+    var s = sheet('أكمل الجملة', 'جملة ناقصة، والاتنين يكمّلوها');
+    var cur = FILL[Math.floor(Math.random() * FILL.length)];
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + esc(cur) + '</p>' +
+        '<input id="fl-in" type="text" placeholder="كمّل…" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:16px" />' +
+        '<div class="act" style="margin-top:10px"><button class="act__b" id="fl-send">ابعتها</button><button class="act__b" id="fl-new">جملة تانية</button></div></div>';
+      s.body.querySelector('#fl-send').onclick = function () {
+        var v = (s.body.querySelector('#fl-in').value || '').trim();
+        if (!v) return;
+        sendK('text', cur + ' ' + v).then(function () { toast('اتبعتت'); });
+      };
+      s.body.querySelector('#fl-new').onclick = function () { cur = FILL[Math.floor(Math.random() * FILL.length)]; paint(); };
+    }
+    paint();
+  });
+
+  /* ================= 126 تحدي الصور ================= */
+  reg(126, 'تحدي الصور', 'ألعاب', function () {
+    loadMsgs().then(function () {
+      var s = sheet('تحدي الصور', 'صورة عشوائية، والاتنين يخمّنوا حكايتها');
+      var list = photoOnly();
+      if (!list.length) { s.body.innerHTML = '<p class="f2hint">محتاجين صور الأول.</p>'; return; }
+      var cur = list[Math.floor(Math.random() * list.length)];
+      s.body.innerHTML = '<div class="card"><p class="card__t">دي من امتى؟</p>' +
+        '<div class="shot" style="margin:8px 0"><img data-mp="' + esc(cur.media_path) + '" alt="" /></div>' +
+        '<p class="q__s" id="ph-ans" style="display:none">دي من ' + esc(new Date(cur.created_at).toLocaleDateString('ar-EG')) + '</p>' +
+        '<div class="act"><button class="act__b" id="ph-show">وريني الإجابة</button><button class="act__b" id="ph-send">ابعت التحدي</button></div>' +
+        '<button class="add" id="ph-new" style="margin-top:10px">صورة تانية</button></div>';
+      fillImgs(s.body);
+      s.body.querySelector('#ph-show').onclick = function () { s.body.querySelector('#ph-ans').style.display = ''; };
+      s.body.querySelector('#ph-send').onclick = function () { sendK('text', 'تحدي: الصورة دي من امتى؟ 😄').then(function () { toast('اتبعت'); }); };
+      s.body.querySelector('#ph-new').onclick = function () { s.el.remove(); openF(126); };
+    });
+  });
+
+  /* ================= 127 أسئلة عميقة ================= */
+  var DEEP = ['إيه الحاجة اللي بتخاف تقولها لي؟', 'إمتى حسيت إنك مرتاح معايا أكتر؟', 'إيه اللي محتاجه مني ومش بتطلبه؟', 'إيه أكتر حاجة بتخليك تحس إنك مش مفهوم؟', 'لو عندك أمنية واحدة تتحقق بكرة؟', 'إيه الحاجة اللي بتفتخر بيها في نفسك ومحدش عارفها؟', 'إيه أصعب حاجة عدّيت بيها لوحدك؟', 'إيه اللي نفسك نغيره في علاقتنا؟'];
+  reg(127, 'أسئلة عميقة', 'ألعاب', function () {
+    var s = sheet('أسئلة عميقة', 'سؤال واحد في المرة، وجاوبوا بصراحة');
+    var cur = DEEP[Math.floor(Math.random() * DEEP.length)];
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">السؤال</p><p class="q__s" style="font-size:16px">' + esc(cur) + '</p>' +
+        '<div class="act"><button class="act__b" id="dp-send">ابعته</button><button class="act__b" id="dp-new">سؤال تاني</button></div>' +
+        '<p class="f2hint">' + nf.format(DEEP.length) + ' سؤال في القايمة.</p></div>';
+      s.body.querySelector('#dp-send').onclick = function () { sendK('text', cur).then(function () { toast('اتبعت'); }); };
+      s.body.querySelector('#dp-new').onclick = function () { cur = DEEP[Math.floor(Math.random() * DEEP.length)]; paint(); };
+    }
+    paint();
+  });
+
+  /* ================= 128 لعبة الصدق ================= */
+  var TRUTH = ['قول حاجة عملتها وماندمتش عليها', 'قول أكتر حاجة بتخاف منها', 'قول حاجة فيّ نفسك تغيرها', 'قول أول انطباع عني', 'قول أكبر كدبة صغيرة قلتها', 'قول حاجة نفسك تجربها ومجربتهاش'];
+  reg(128, 'لعبة الصدق', 'ألعاب', function () {
+    var s = sheet('لعبة الصدق', 'سؤال صريح، واللي يتهرب يخسر نقطة');
+    var cur = TRUTH[Math.floor(Math.random() * TRUTH.length)];
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + esc(cur) + '</p>' +
+        '<div class="act"><button class="act__b" id="tr-send">ابعته</button><button class="act__b" id="tr-new">سؤال تاني</button></div>' +
+        '<button class="add" id="tr-lose" style="margin-top:10px">اللي يتهرب: نقصه نقطة</button></div>';
+      s.body.querySelector('#tr-send').onclick = function () { sendK('text', 'صدق: ' + cur).then(function () { toast('اتبعت'); }); };
+      s.body.querySelector('#tr-new').onclick = function () { cur = TRUTH[Math.floor(Math.random() * TRUTH.length)]; paint(); };
+      s.body.querySelector('#tr-lose').onclick = function () { sendK('game', 'لعبة الصدق: واحد فينا تهرب 😄').then(function () { toast('اتبعت'); }); };
+    }
+    paint();
+  });
+
+  /* ================= 129 مسابقة سرعة ================= */
+  reg(129, 'مسابقة سرعة', 'ألعاب', function () {
+    var s = sheet('مسابقة سرعة', '٥ عمليات حساب في ٣٠ ثانية');
+    var i = 0, pts = 0, q = null, t0 = 0, timer = null;
+    function newQ() {
+      var a = Math.floor(Math.random() * 12) + 2, b = Math.floor(Math.random() * 12) + 2;
+      var op = Math.random() < 0.5 ? '+' : '×';
+      q = { t: a + ' ' + op + ' ' + b, a: op === '+' ? a + b : a * b };
+    }
+    function paint(msg) {
+      if (i >= 5) {
+        clearInterval(timer);
+        var secs = ((Date.now() - t0) / 1000).toFixed(1);
+        sendK('game', 'مسابقة سرعة: ' + nf.format(pts) + '/5 في ' + secs + ' ثانية').then(function () {});
+        scoreAdd(pts);
+        s.body.innerHTML = '<div class="card"><p class="card__t">خلصت</p><p class="q__s">' + nf.format(pts) + ' من ٥ في ' + esc(secs) + ' ثانية</p><button class="add" id="sp2-again">العب تاني</button></div>';
+        s.body.querySelector('#sp2-again').onclick = function () { i = 0; pts = 0; t0 = Date.now(); newQ(); paint(); };
+        return;
+      }
+      s.body.innerHTML = '<div class="card"><p class="card__t">سؤال ' + nf.format(i + 1) + ' من ٥</p>' +
+        '<p class="q__s" style="font-size:30px;direction:ltr;text-align:center;font-family:var(--disp)">' + esc(q.t) + ' = ?</p>' +
+        (msg ? '<p class="q__s">' + esc(msg) + '</p>' : '') +
+        '<input id="sq-in" type="text" inputmode="numeric" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:18px;direction:ltr;text-align:center" />' +
+        '<button class="add" id="sq-ok" style="margin-top:10px">تأكيد</button>' +
+        '<p class="f2hint">الوقت بدأ. النتيجة بتتبعت في الشات.</p></div>';
+      var inp = s.body.querySelector('#sq-in');
+      try { inp.focus(); } catch (e) {}
+      s.body.querySelector('#sq-ok').onclick = function () {
+        var v = parseInt((inp.value || '').trim(), 10);
+        if (v === q.a) { pts++; i++; newQ(); paint('صح'); } else { i++; newQ(); paint('غلط — الجواب ' + q.a); }
+      };
+    }
+    t0 = Date.now();
+    timer = setInterval(function () { if ((Date.now() - t0) / 1000 > 30 && i < 5) { i = 5; paint(); } }, 1000);
+    newQ();
+    paint();
+  });
+
+  /* ================= 130 بطولة بنقاط ================= */
+  reg(130, 'بطولة بنقاط', 'ألعاب', function () {
+    var s = sheet('بطولة بنقاط', 'مجموع نقاطكم من كل الألعاب');
+    function paint() {
+      var me = myScore(), pr = partnerScore();
+      var games = S.msgs.filter(function (m) { return m.kind === 'game'; }).length;
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (me === pr ? 'متعادلين' : me > pr ? 'انت متقدم' : ((S.partner && S.partner.name) || 'التاني') + ' متقدم') + '</p>' +
+        '<p class="q__s">انت: ' + nf.format(me) + ' نقطة<br>' + esc((S.partner && S.partner.name) || 'التاني') + ': ' + nf.format(pr) + ' نقطة</p>' +
+        '<p class="q__s">' + nf.format(games) + ' لعبة اتلعبت في الشات</p>' +
+        '<button class="add" id="tp-reset">صفر النقاط</button>' +
+        '<p class="f2hint">النقاط بتتجمع من إكس أو، ذاكرة الأرقام، من سيربح ومسابقة السرعة.</p></div>';
+      s.body.querySelector('#tp-reset').onclick = function () {
+        askYes('تصفير نقاط الاتنين؟', 'صفّر').then(function (ok) { if (ok) setKv('scores', { map: {} }).then(function () { paint(); toast('اتصفرت'); }); });
+      };
+    }
+    paint();
+  });
+
 })();
