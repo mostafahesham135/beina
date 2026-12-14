@@ -1865,4 +1865,424 @@
     });
   });
 
+
+  /* ================= أدوات الصوت ================= */
+  function recAudio(onDone) {
+    if (!navigator.mediaDevices || !window.MediaRecorder) { toast('التسجيل مش متاح هنا'); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var mr = new MediaRecorder(st), chunks = [];
+      mr.ondataavailable = function (e) { chunks.push(e.data); };
+      mr.onstop = function () {
+        st.getTracks().forEach(function (t) { t.stop(); });
+        onDone(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
+      };
+      mr.start();
+      toast('بنسجل… دوس تاني لما تخلص');
+      window.__b2rec = { stop: function () { try { mr.stop(); } catch (e) {} }, mr: mr };
+    }).catch(function () { toast('مش قادرة أوصل للمايك'); });
+  }
+  async function uploadVoice(blob) {
+    var path = await uploadBlobToMedia(blob, 'webm');
+    return path;
+  }
+
+  /* ================= 151 تسجيل مشترك ================= */
+  function duet() { return (S.kv && S.kv.duet && S.kv.duet.list) || []; }
+  reg(151, 'تسجيل مشترك', 'الصوت', function () {
+    var s = sheet('تسجيل مشترك', 'كل واحد يسجل جزء، والاتنين يسمعوا التسجيل كامل');
+    function paint() {
+      var list = duet();
+      s.body.innerHTML = '<div class="card"><p class="card__t">' + (list.length ? nf.format(list.length) + ' جزء' : 'لسه مفيش أجزاء') + '</p>' +
+        '<div class="act"><button class="act__b" id="du-rec">سجّل جزء</button><button class="act__b" id="du-play">شغّل الكل</button></div>' +
+        '<button class="add" id="du-clear" style="margin-top:10px">ابدأ من الأول</button>' +
+        '<p class="f2hint">ده مش تسجيل متزامن — كل واحد بيسجل جزء في وقته، والتسجيل بيتجمع بالترتيب.</p></div>' +
+        '<div class="card"><p class="card__t">الأجزاء</p>' +
+        (list.length ? list.map(function (x, i) { return '<div class="f2row"><span class="f2row__b">' + nf.format(i + 1) + '. ' + esc(x.n || 'جزء') + ' · ' + esc(ago(x.at)) + '</span><button class="f2row__x" data-du="' + i + '">▶</button></div>'; }).join('') : '<p class="q__s">مفيش أجزاء</p>') + '</div>';
+      s.body.querySelector('#du-rec').onclick = function () {
+        recAudio(async function (blob) {
+          try {
+            var path = await uploadVoice(blob);
+            var cur = duet().slice();
+            cur.push({ p: path, at: new Date().toISOString(), n: (S.me && S.me.name) || '' });
+            setKv('duet', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتضاف'); } });
+          } catch (e) { toast('الرفع فشل'); }
+        });
+      };
+      s.body.querySelector('#du-play').onclick = async function () {
+        var l = duet();
+        for (var i = 0; i < l.length; i++) {
+          var u = await mediaUrl(l[i].p);
+          if (!u) continue;
+          await new Promise(function (res) { var a = new Audio(u); a.onended = res; a.onerror = res; a.play().catch(res); });
+        }
+        toast('خلص');
+      };
+      s.body.querySelector('#du-clear').onclick = function () { setKv('duet', { list: [] }).then(paint); };
+      $$('[data-du]', s.body).forEach(function (b) {
+        b.onclick = async function () {
+          var x = duet()[parseInt(b.dataset.du, 10)];
+          if (!x) return;
+          var u = await mediaUrl(x.p);
+          if (u) { try { new Audio(u).play(); } catch (e) {} }
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 152 فلاتر صوت ================= */
+  reg(152, 'فلاتر صوت', 'الصوت', function () {
+    var s = sheet('فلاتر صوت', 'سجّل وصوتك يطلع بفلتر');
+    var mode = 'echo';
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">الفلتر</p>' +
+        '<div class="act" style="flex-wrap:wrap;gap:6px">' + [['echo', 'صدى'], ['deep', 'غليظ'], ['fast', 'سريع'], ['radio', 'راديو']].map(function (x) {
+          return '<button class="act__b" data-af="' + x[0] + '" style="' + (mode === x[0] ? 'background:#f5e7ea' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        '<button class="add" id="af-rec" style="margin-top:10px">سجّل وابعت بالفلتر</button>' +
+        '<p class="f2hint">الفلتر بيتطبق على التسجيل قبل الرفع، فالتاني بيسمعه كده على طول.</p></div>';
+      $$('[data-af]', s.body).forEach(function (b) { b.onclick = function () { mode = b.dataset.af; paint(); }; });
+      s.body.querySelector('#af-rec').onclick = function () {
+        recAudio(async function (blob) {
+          try {
+            var ctx = new (window.AudioContext || window.webkitAudioContext)();
+            var buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+            var src = ctx.createBufferSource();
+            src.buffer = buf;
+            var node = src;
+            if (mode === 'echo') {
+              var d = ctx.createDelay(); d.delayTime.value = 0.22;
+              var g = ctx.createGain(); g.gain.value = 0.35;
+              var out = ctx.createGain();
+              src.connect(out); src.connect(d); d.connect(g); g.connect(out); node = out;
+            } else if (mode === 'deep') {
+              var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+              src.connect(lp); node = lp;
+            } else if (mode === 'radio') {
+              var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
+              src.connect(bp); node = bp;
+            }
+            src.playbackRate.value = mode === 'fast' ? 1.35 : 1;
+            var dest = ctx.createMediaStreamDestination();
+            node.connect(dest);
+            var mr = new MediaRecorder(dest.stream);
+            var chunks = [];
+            mr.ondataavailable = function (e) { chunks.push(e.data); };
+            mr.onstop = async function () {
+              try {
+                var outBlob = new Blob(chunks, { type: 'audio/webm' });
+                var path = await uploadVoice(outBlob);
+                await sendK('voice', '');
+                var last = S.msgs[S.msgs.length - 1];
+                if (last) await S.sb.from('messages').update({ media_path: path, media_mime: 'audio/webm', media_ms: Math.round(buf.duration * 1000) }).eq('id', last.id);
+                toast('اتبعتت');
+                ctx.close();
+              } catch (e) { toast('الرفع فشل'); }
+            };
+            mr.start();
+            src.start();
+            setTimeout(function () { try { mr.stop(); } catch (e) {} }, buf.duration * 1000 / (mode === 'fast' ? 1.35 : 1) + 400);
+          } catch (e) { toast('الفلتر مش اشتغل'); }
+        });
+      };
+    }
+    paint();
+  });
+
+  /* ================= 153 مشغل موسيقى ================= */
+  function tracks() { return (S.kv && S.kv.tracks && S.kv.tracks.list) || []; }
+  var playerA = null;
+  reg(153, 'مشغل موسيقى', 'الصوت', function () {
+    var s = sheet('مشغل موسيقى', 'أغاني بلينك صوت مباشر، بتتشغل جوه الأبلكيشن');
+    function paint() {
+      var list = tracks();
+      s.body.innerHTML = '<div class="card"><p class="card__t">ضيف أغنية</p>' +
+        '<input id="tr-n" type="text" placeholder="اسم الأغنية" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px" />' +
+        '<input id="tr-u" type="text" placeholder="لينك ملف صوت (mp3/ogg)" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:8px" />' +
+        '<button class="add" id="tr-add" style="margin-top:10px">ضيف</button>' +
+        '<p class="f2hint">المشغل بيشتغل مع لينكات ملفات صوت مباشرة. لينك يوتيوب مش هيتشغل جوه الأبلكيشن — هيفتح برّه.</p></div>' +
+        '<div class="card"><p class="card__t">القايمة (' + nf.format(list.length) + ')</p>' +
+        (list.length ? list.map(function (t, i) {
+          return '<div class="f2row"><button class="f2row__b" data-tr="' + i + '">▶ ' + esc(t.n) + '</button><button class="f2row__x" data-trd="' + i + '">×</button></div>';
+        }).join('') : '<p class="q__s">مفيش أغاني</p>') +
+        '<button class="add" id="tr-stop" style="margin-top:8px">وقف</button></div>';
+      s.body.querySelector('#tr-add').onclick = function () {
+        var n = (s.body.querySelector('#tr-n').value || '').trim();
+        var u = (s.body.querySelector('#tr-u').value || '').trim();
+        if (!n || !u) return toast('اكتب الاسم واللينك');
+        var cur = list.slice(); cur.push({ n: n.slice(0, 60), u: u });
+        setKv('tracks', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتضاف'); } });
+      };
+      $$('[data-tr]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var t = list[parseInt(b.dataset.tr, 10)];
+          if (!t) return;
+          try { if (playerA) playerA.pause(); playerA = new Audio(t.u); playerA.play().catch(function () { toast('مش عارفة أشغلها — يمكن اللينك مش ملف صوت'); }); } catch (e) {}
+        };
+      });
+      $$('[data-trd]', s.body).forEach(function (b) {
+        b.onclick = function () {
+          var cur = list.slice(); cur.splice(parseInt(b.dataset.trd, 10), 1);
+          setKv('tracks', { list: cur }).then(paint);
+        };
+      });
+      s.body.querySelector('#tr-stop').onclick = function () { try { if (playerA) playerA.pause(); } catch (e) {} toast('اتوقف'); };
+    }
+    paint();
+  });
+
+  /* ================= 154 قايمة تشغيل ================= */
+  reg(154, 'قايمة تشغيل', 'الصوت', function () {
+    var s = sheet('قايمة تشغيل', 'أغاني الشهر، الاتنين بيضيفوا فيها');
+    function paint() {
+      var list = tracks();
+      s.body.innerHTML = '<div class="card"><p class="card__t">قايمة التشغيل (' + nf.format(list.length) + ')</p>' +
+        (list.length ? list.map(function (t, i) { return '<div class="lbx__cm">' + nf.format(i + 1) + '. ' + esc(t.n) + '</div>'; }).join('') : '<p class="q__s">فاضية</p>') +
+        '<button class="add" id="pl-add" style="margin-top:10px">ضيف أغنية</button>' +
+        '<p class="f2hint">نفس قايمة المشغل — أي أغنية بتضيفها من هنا بتظهر في 153.</p></div>';
+      s.body.querySelector('#pl-add').onclick = function () {
+        ask('اسم الأغنية ولينكها (سطر جديد بينهم)', '').then(function (v) {
+          if (!v) return;
+          var parts = v.split('\n');
+          var n = (parts[0] || '').trim();
+          var u = (parts[1] || '').trim();
+          if (!n) return;
+          var cur = list.slice(); cur.push({ n: n.slice(0, 60), u: u });
+          setKv('tracks', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتضافت'); } });
+        });
+      };
+    }
+    paint();
+  });
+
+  /* ================= 155 تسجيل أغنية ================= */
+  reg(155, 'تسجيل أغنية', 'الصوت', function () {
+    var s = sheet('تسجيل أغنية', 'سجّل صوتك وابعته للتاني');
+    function paint() {
+      var list = (S.kv && S.kv.songsRec && S.kv.songsRec.list) || [];
+      s.body.innerHTML = '<div class="card"><p class="card__t">سجّل</p>' +
+        '<div class="act"><button class="act__b" id="sr-rec">سجّل</button><button class="act__b" id="sr-stop">خلص</button></div>' +
+        '<p class="f2hint">التسجيل بيتحفظ وبيتبعت في الشات كفويس عادي.</p></div>' +
+        '<div class="card"><p class="card__t">تسجيلاتكم (' + nf.format(list.length) + ')</p>' +
+        (list.length ? list.map(function (x, i) { return '<div class="f2row"><button class="f2row__b" data-sr="' + i + '">▶ ' + esc(x.n || 'تسجيل') + ' · ' + esc(ago(x.at)) + '</button></div>'; }).join('') : '<p class="q__s">مفيش تسجيلات</p>') + '</div>';
+      s.body.querySelector('#sr-rec').onclick = function () {
+        recAudio(async function (blob) {
+          try {
+            var path = await uploadVoice(blob);
+            var cur = list.slice();
+            cur.push({ p: path, n: (S.me && S.me.name) || '', at: new Date().toISOString() });
+            await setKv('songsRec', { list: cur });
+            await sendK('voice', '');
+            var last = S.msgs[S.msgs.length - 1];
+            if (last) await S.sb.from('messages').update({ media_path: path, media_mime: 'audio/webm' }).eq('id', last.id);
+            toast('اتبعت');
+            s.el.remove(); openF(155);
+          } catch (e) { toast('الرفع فشل'); }
+        });
+      };
+      s.body.querySelector('#sr-stop').onclick = function () { if (window.__b2rec) window.__b2rec.stop(); };
+      $$('[data-sr]', s.body).forEach(function (b) {
+        b.onclick = async function () {
+          var x = list[parseInt(b.dataset.sr, 10)];
+          if (!x) return;
+          var u = await mediaUrl(x.p);
+          if (u) { try { new Audio(u).play(); } catch (e) {} }
+        };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 156 نص لصوت ================= */
+  reg(156, 'نص لصوت', 'الصوت', function () {
+    var s = sheet('نص لصوت', 'اكتب كلام وخلّي الموبايل يقراه بصوت');
+    var rate = 1;
+    function paint() {
+      s.body.innerHTML = '<div class="card"><p class="card__t">الكلام</p>' +
+        '<textarea id="tt-in" rows="4" placeholder="اكتب اللي عايز تسمعه" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px"></textarea>' +
+        '<div class="act" style="gap:6px;margin-top:10px">' + [[0.9, 'هادي'], [1, 'عادي'], [1.3, 'سريع']].map(function (x) {
+          return '<button class="act__b" data-tt="' + x[0] + '" style="' + (rate === x[0] ? 'background:#f5e7ea' : '') + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="act" style="margin-top:8px"><button class="act__b" id="tt-play">اقراها</button><button class="act__b" id="tt-stop">وقف</button></div>' +
+        '<button class="add" id="tt-send" style="margin-top:10px">ابعت النص في الشات</button>' +
+        '<p class="f2hint">بيقرا بصوت الموبايل (مش تسجيل) — مش بيتبعت كفويس للتاني.</p></div>';
+      $$('[data-tt]', s.body).forEach(function (b) { b.onclick = function () { rate = parseFloat(b.dataset.tt); paint(); }; });
+      s.body.querySelector('#tt-play').onclick = function () {
+        var t = (s.body.querySelector('#tt-in').value || '').trim();
+        if (!t) return toast('اكتب كلام');
+        try {
+          var u = new SpeechSynthesisUtterance(t);
+          u.lang = 'ar-EG'; u.rate = rate;
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        } catch (e) { toast('القراءة مش متاحة'); }
+      };
+      s.body.querySelector('#tt-stop').onclick = function () { try { window.speechSynthesis.cancel(); } catch (e) {} };
+      s.body.querySelector('#tt-send').onclick = function () {
+        var t = (s.body.querySelector('#tt-in').value || '').trim();
+        if (!t) return;
+        send(t).then(function () { toast('اتبعت'); });
+      };
+    }
+    paint();
+  });
+
+  /* ================= 157 نغمة لكل واحد ================= */
+  var TONES = { soft: [660, 0.09], warm: [440, 0.14], bell: [880, 0.18], none: [0, 0] };
+  function playTone(kind) {
+    var t = TONES[kind] || TONES.soft;
+    if (!t[0]) return;
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = t[0];
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(ctx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t[1] * 2.2);
+      o.stop(ctx.currentTime + t[1] * 2.4);
+    } catch (e) {}
+  }
+  reg(157, 'نغمة لكل واحد', 'الصوت', function () {
+    var s = sheet('نغمة لكل واحد', 'كل واحد يختار نغمة التنبيه بتاعته');
+    function paint() {
+      var cur = localStorage.getItem('b2_tone') || 'soft';
+      s.body.innerHTML = '<div class="card"><p class="card__t">نغمتك</p>' +
+        Object.keys(TONES).map(function (k) {
+          return '<button class="add" data-tn="' + k + '" style="display:block;width:100%;text-align:right;margin-top:8px;' + (cur === k ? 'background:#f5e7ea' : '') + '">' + (k === 'soft' ? 'ناعمة' : k === 'warm' ? 'دافية' : k === 'bell' ? 'جرس' : 'من غير نغمة') + '</button>';
+        }).join('') +
+        '<p class="f2hint">النغمة دي بتتسمع على الجهاز ده لما تفتح الأبلكيشن. جرس الإشعارات برّه بيتظبط من إعدادات الموبايل.</p></div>';
+      $$('[data-tn]', s.body).forEach(function (b) {
+        b.onclick = function () { localStorage.setItem('b2_tone', b.dataset.tn); playTone(b.dataset.tn); paint(); toast('اتظبطت'); };
+      });
+    }
+    paint();
+  });
+
+  /* ================= 158 فويس مجدول ================= */
+  reg(158, 'فويس مجدول', 'الصوت', function () {
+    loadMsgs().then(function () {
+      var s = sheet('فويس مجدول', 'اختار فويس قديم وقوله يتبعت في وقت');
+      var list = S.msgs.filter(function (m) { return m.kind === 'voice' && m.media_path; }).reverse();
+      var sel = null;
+      function paint() {
+        var sch = (S.kv && S.kv.vsched && S.kv.vsched.list) || [];
+        s.body.innerHTML = '<div class="card"><p class="card__t">' + (sel ? 'الفويس المختار' : 'اختار فويس') + '</p>' +
+          '<input id="vs-at" type="datetime-local" style="width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin:8px 0" />' +
+          '<button class="add" id="vs-go">جدوله</button>' +
+          '<p class="f2hint">بيتبعت لما الأبلكيشن يبقى مفتوح عندك في الوقت ده.</p></div>' +
+          '<div class="card"><p class="card__t">الفويسات</p>' + (list.length ? rows(list, function (m) { return (sel === m.media_path ? '✅ ' : '') + ago(m.created_at) + ' · ' + dur(m.media_ms); }) : '<p class="q__s">مفيش فويس</p>') + '</div>' +
+          '<div class="card"><p class="card__t">المجدول (' + nf.format(sch.length) + ')</p>' +
+          (sch.length ? sch.map(function (x, i) { return '<div class="f2row"><span class="f2row__b">' + esc(new Date(x.at).toLocaleString('ar-EG')) + (x.sent ? ' · اتبعت' : '') + '</span>' + (x.sent ? '' : '<button class="f2row__x" data-vsd="' + i + '">×</button>') + '</div>'; }).join('') : '<p class="q__s">مفيش حاجة مجدولة</p>') + '</div>';
+        wire($$('.card', s.body)[1], list, function (m) { sel = m.media_path; paint(); });
+        s.body.querySelector('#vs-go').onclick = function () {
+          var at = s.body.querySelector('#vs-at').value;
+          if (!sel) return toast('اختار فويس');
+          if (!at) return toast('اختار الوقت');
+          var cur = sch.slice();
+          cur.push({ id: 'v' + Date.now(), at: new Date(at).toISOString(), p: sel, by: S.uid, sent: false });
+          setKv('vsched', { list: cur }).then(function (ok) { if (ok) { paint(); toast('اتجدول'); } });
+        };
+        $$('[data-vsd]', s.body).forEach(function (b) {
+          b.onclick = function () { var cur = sch.slice(); cur.splice(parseInt(b.dataset.vsd, 10), 1); setKv('vsched', { list: cur }).then(paint); };
+        });
+      }
+      paint();
+    });
+  });
+  setInterval(function () {
+    if (!S.ready) return;
+    var list = (S.kv && S.kv.vsched && S.kv.vsched.list) || [];
+    if (!list.length) return;
+    var now = Date.now(), changed = false;
+    list.forEach(function (x) {
+      if (x.sent || x.by !== S.uid || new Date(x.at).getTime() > now) return;
+      x.sent = true; changed = true;
+      sendK('voice', '').then(function (m) {
+        if (!m) return;
+        S.sb.from('messages').update({ media_path: x.p, media_mime: 'audio/webm' }).eq('id', m.id).then(function () {});
+      });
+    });
+    if (changed) setKv('vsched', { list: list });
+  }, 25000);
+
+  /* ================= 159 سرعة لكل رسالة ================= */
+  reg(159, 'سرعة لكل رسالة', 'الصوت', function () {
+    loadMsgs().then(function () {
+      var s = sheet('سرعة لكل رسالة', 'كل فويس بسرعته — والسرعة بتتفتكر');
+      var list = S.msgs.filter(function (m) { return m.kind === 'voice' && m.media_path; }).reverse();
+      function rates() { try { return JSON.parse(localStorage.getItem('b2_vrates') || '{}'); } catch (e) { return {}; } }
+      function paint() {
+        var r = rates();
+        if (!list.length) { s.body.innerHTML = '<p class="f2hint">مفيش فويسات.</p>'; return; }
+        s.body.innerHTML = list.map(function (m) {
+          var v = r[m.id] || 1;
+          return '<div class="vp"><button class="vp__p" data-v159="' + m.id + '">▶</button><div class="vp__i"><div class="vp__t">' + esc(m.body || 'فويس') + '</div>' +
+            '<div class="vp__m">' + esc(who(m)) + ' · ' + dur(m.media_ms) + ' · ' + (v === 1 ? 'سرعة عادية' : v + '×') + '</div></div>' +
+            '<button class="vp__p" data-v159r="' + m.id + '" style="font-size:11px">' + (v === 1 ? '١×' : v + '×') + '</button></div>';
+        }).join('');
+        $$('[data-v159]', s.body).forEach(function (b) {
+          b.onclick = async function () {
+            var m = list.filter(function (x) { return x.id === b.dataset.v159; })[0];
+            if (!m) return;
+            var u = await mediaUrl(m.media_path);
+            if (!u) return toast('الصوت مش موجود');
+            var a = new Audio(u);
+            a.playbackRate = rates()[m.id] || 1;
+            a.play().catch(function () {});
+          };
+        });
+        $$('[data-v159r]', s.body).forEach(function (b) {
+          b.onclick = function () {
+            var r2 = rates();
+            var seq = [1, 1.25, 1.5, 2];
+            var cur = r2[b.dataset.v159r] || 1;
+            var next = seq[(seq.indexOf(cur) + 1) % seq.length];
+            r2[b.dataset.v159r] = next;
+            localStorage.setItem('b2_vrates', JSON.stringify(r2));
+            paint();
+          };
+        });
+      }
+      paint();
+    });
+  });
+
+  /* ================= 160 أرشيف الفويس ================= */
+  reg(160, 'أرشيف الفويس', 'الصوت', function () {
+    loadMsgs().then(function () {
+      var s = sheet('أرشيف الفويس', 'كل الفويسات اللي بينكم');
+      var list = S.msgs.filter(function (m) { return m.kind === 'voice' && m.media_path; }).reverse();
+      var by = {};
+      list.forEach(function (m) { var k = monthKey(m.created_at); (by[k] = by[k] || []).push(m); });
+      var keys = Object.keys(by).sort().reverse();
+      if (!keys.length) { s.body.innerHTML = '<p class="f2hint">مفيش فويسات لسه.</p>'; return; }
+      s.body.innerHTML = keys.map(function (k) {
+        return '<div class="f2grp">' + esc(monthName(k)) + ' · ' + nf.format(by[k].length) + ' فويس</div>' +
+          by[k].map(function (m, i) {
+            return '<div class="f2row"><button class="f2row__b" data-a160="' + esc(m.id) + '">▶ ' + esc(who(m)) + ' · ' + dur(m.media_ms) + ' · ' + esc(new Date(m.created_at).toLocaleDateString('ar-EG')) + '</button>' +
+              '<button class="f2row__x" data-a160d="' + esc(m.media_path) + '">⤓</button></div>';
+          }).join('');
+      }).join('');
+      $$('[data-a160]', s.body).forEach(function (b) {
+        b.onclick = async function () {
+          var m = list.filter(function (x) { return x.id === b.dataset.a160; })[0];
+          if (!m) return;
+          var u = await mediaUrl(m.media_path);
+          if (u) { try { new Audio(u).play(); } catch (e) {} }
+        };
+      });
+      $$('[data-a160d]', s.body).forEach(function (b) {
+        b.onclick = async function () {
+          var u = await mediaUrl(b.dataset.a160d);
+          if (!u) return toast('مش موجود');
+          var r = await fetch(u);
+          var blob = await r.blob();
+          downloadBlob(blob, 'beina-voice.webm');
+        };
+      });
+    });
+  });
+
 })();
