@@ -1,51 +1,17 @@
-var CACHE = 'beina-v13';
-var MEDIA = 'beina-media-v1';
-var SHELL = ['./', 'index.html', 'app.js?v=44', 'manifest.webmanifest', 'v3.js', 'perf3.js', 'first3.js', 'look3.js', 'rel3.js', 'sell3.js', 'joy3.js'];
-
+var CACHE = 'beina-v12';
+var SHELL = ['./', 'index.html', 'app.js?v=45', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) {
-    return Promise.all(SHELL.map(function (u) {
-      return c.add(new Request(u, { cache: 'reload' })).catch(function () { return null; });
-    }));
-  }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE && k !== MEDIA; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
-
-function isMedia(u) {
-  return u.pathname.indexOf('/storage/v1/object/sign/media/') >= 0 ||
-    u.pathname.indexOf('/storage/v1/object/public/media/') >= 0;
-}
-function trim(c) {
-  return c.keys().then(function (ks) {
-    if (ks.length <= 400) return;
-    return Promise.all(ks.slice(0, 120).map(function (k) { return c.delete(k); }));
-  }).catch(function () {});
-}
-
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
-
-  // الصور والفويس: كاش على الجهاز بمفتاح من غير التوكن، فبتفضل موجودة بعد ما اللينك ينتهي
-  if (isMedia(url)) {
-    var key = new Request(url.origin + url.pathname);
-    e.respondWith(caches.open(MEDIA).then(function (c) {
-      return c.match(key).then(function (hit) {
-        if (hit) return hit;
-        return fetch(req).then(function (res) {
-          if (res && res.status === 200) { var cp = res.clone(); c.put(key, cp).then(function () { trim(c); }).catch(function () {}); }
-          return res;
-        }).catch(function () { return hit || Response.error(); });
-      });
-    }));
-    return;
-  }
-
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(
