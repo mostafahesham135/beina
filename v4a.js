@@ -45,7 +45,7 @@
           (r.s ? '<span style="display:block;font-size:11px;color:var(--ink2);margin-top:2px">' + esc(r.s) + '</span>' : '') + '</span>' +
           '<span style="font-size:12px;color:var(--rose2);font-weight:600;white-space:nowrap">' + esc(r.v) + '</span></button>';
       }).join('') +
-      '<p class="f2hint" style="margin-top:8px">دي حاجات انتو الاتنين شايفينها ومحدّثينها من تاب «أكتر».</p></div>';
+      '<p class="f2hint" style="margin-top:8px">دوس على أي سطر تفتحه وتعدّله — التعديل بيوصل للاتنين.</p></div>';
     if (!old.parentNode) us.appendChild(old);
     Array.prototype.forEach.call(old.querySelectorAll('[data-v4]'), function (b) {
       b.onclick = function () { openId(parseInt(b.dataset.v4, 10)); };
