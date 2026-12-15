@@ -987,8 +987,30 @@
     { n: 'قديم', f: 'sepia(.45) contrast(1.1) brightness(.98)' },
     { n: 'حالم', f: 'saturate(1.2) hue-rotate(-8deg) brightness(1.05)' }
   ];
-  $('#file-photo').addEventListener('change', async function () {
-    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+  var photoQ = [];
+  function photoNext() { var nf = photoQ.shift(); if (nf) photoEdit(nf); }
+  function retryOffer(blob) {
+    if (!blob) return;
+    var mo = modal('<div class="modal__card"><p style="font-size:14px">الصورة مبعتتش</p><div class="act"><button class="act__b" id="rt-y">جرّب تاني</button><button class="act__b" id="rt-n">لأ</button></div></div>');
+    mo.querySelector('#rt-n').onclick = function () { mo.remove(); };
+    mo.querySelector('#rt-y').onclick = async function () {
+      var btn = this; btn.disabled = true; btn.textContent = 'بنبعتها…';
+      try {
+        var rp = await uploadBlob(blob, 'jpg', 'image/jpeg');
+        await insert(base('photo', { media_path: rp, media_mime: 'image/jpeg' }));
+        mo.remove(); toast('اتبعتت');
+      } catch (e2) { console.error(e2); btn.disabled = false; btn.textContent = 'جرّب تاني'; toast('لسه مبعتتش — جرّب تاني'); }
+    };
+  }
+  $('#file-photo').addEventListener('change', function () {
+    var fs = this.files ? Array.prototype.slice.call(this.files) : [];
+    this.value = '';
+    if (!fs.length) return;
+    photoQ = photoQ.concat(fs);
+    if (photoQ.length > 1) toast('هجهز ' + photoQ.length + ' صور ورا بعض');
+    photoNext();
+  });
+  async function photoEdit(f) {
     if ((f.type || '').indexOf('video') === 0) {
       if (f.size > 30 * 1024 * 1024) return toast('الفيديو كبير — خليه أقل من ٣٠ ميجا');
       toast('بنبعته…');
@@ -1025,6 +1047,7 @@
     m.querySelector('#flt-x').onclick = function () { m.remove(); URL.revokeObjectURL(url); };
     m.querySelector('#flt-ok').onclick = async function () {
       m.remove();
+      var blob = null;
       try {
         var pic = new Image();
         await new Promise(function (res, rej) { pic.onload = res; pic.onerror = rej; pic.src = url; });
@@ -1036,14 +1059,16 @@
         g.drawImage(pic, 0, 0, cv.width, cv.height);
         g.filter = 'none';
         if (cvO.width) g.drawImage(cvO, 0, 0, cv.width, cv.height);
-        var blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.82); });
+        blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.82); });
         URL.revokeObjectURL(url);
         toast('بنبعتها…');
         var p = await uploadBlob(blob, 'jpg', 'image/jpeg');
         await insert(base('photo', { media_path: p, media_mime: 'image/jpeg' }));
-      } catch (e) { console.error(e); toast('الصورة مبعتتش'); }
+        photoNext();
+      } catch (e) { console.error(e); toast('الصورة مبعتتش'); retryOffer(blob); photoNext(); }
     };
-  });
+    m.querySelector('#flt-x').addEventListener('click', function () { setTimeout(photoNext, 250); });
+  }
   var rec = null, chunks = [], startedAt = 0, tick = null, recMime = '', trText = '', trRec = null;
   function startTr() {
     trText = '';
@@ -1074,7 +1099,7 @@
       var ov = modal('<div class="rec__card"><div class="rec__dot"></div><p class="rec__t" id="rec-t">0:00</p><p class="rec__s">بتسجل… دوس خلص</p><button class="rec__stop" id="rec-stop">خلصت</button></div>');
       $('#rec-stop').onclick = function () { if (rec && rec.state !== 'inactive') rec.stop(); ov.remove(); };
       startTr();
-      tick = setInterval(function () { var el = $('#rec-t'); if (el) el.textContent = dur(Date.now() - startedAt); if (Date.now() - startedAt > 90000) { if (rec && rec.state !== 'inactive') rec.stop(); ov.remove(); } }, 250);
+      tick = setInterval(function () { var el = $('#rec-t'); if (el) el.textContent = dur(Date.now() - startedAt); if (Date.now() - startedAt > 600000) { if (rec && rec.state !== 'inactive') rec.stop(); ov.remove(); } }, 250);
     } catch (e) { toast('مش قادرة أفتح المايك'); }
   });
   async function finishRec() {
@@ -2541,6 +2566,18 @@
     b.style.display = b.style.display === 'none' ? 'flex' : 'none';
     if (b.style.display === 'flex') document.getElementById('search-in').focus();
   };
+  (function ownerPanelBtn() {
+    var tk = '';
+    try { tk = localStorage.getItem('adm_token') || ''; } catch (e) {}
+    if (!tk) return;
+    var hdr = document.querySelector('#scr-chat .top');
+    if (!hdr || document.getElementById('btn-owner')) return;
+    var ob = document.createElement('button');
+    ob.className = 'cbtn'; ob.id = 'btn-owner'; ob.setAttribute('aria-label', 'لوحة الأكواد');
+    ob.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12h7M12 8.5v7"/></svg>';
+    ob.onclick = function () { try { openAdmin(); } catch (e) { toast('مش عارفة أفتح اللوحة'); } };
+    hdr.appendChild(ob);
+  })();
   var bellEl = document.getElementById('btn-bell');
   if (bellEl) bellEl.onclick = function () { if (state.room) enablePush(); else toast('ادخل الأول'); };
   if ('serviceWorker' in navigator) {
