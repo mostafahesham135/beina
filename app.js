@@ -19,6 +19,30 @@
   function lightbox(src, m) {
     var l = document.createElement('div'); l.className = 'lightbox';
     var im = document.createElement('img'); im.src = src; l.appendChild(im);
+    (function pinch() {
+      var sc = 1, ox = 0, oy = 0, d0 = 0, s0 = 1, cx0 = 0, cy0 = 0, ox0 = 0, oy0 = 0;
+      function apply() { im.style.transform = 'scale(' + sc + ') translate(' + ox + 'px,' + oy + 'px)'; }
+      function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+      im.style.touchAction = 'none';
+      im.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 2) { d0 = dist(e.touches); s0 = sc; ox0 = ox; oy0 = oy; cx0 = (e.touches[0].clientX + e.touches[1].clientX) / 2; cy0 = (e.touches[0].clientY + e.touches[1].clientY) / 2; }
+      }, { passive: true });
+      im.addEventListener('touchmove', function (e) {
+        if (e.touches.length !== 2 || !d0) return;
+        e.preventDefault();
+        var k = dist(e.touches) / d0;
+        sc = Math.min(5, Math.max(1, s0 * k));
+        var cx = (e.touches[0].clientX + e.touches[1].clientX) / 2, cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        ox = ox0 + (cx - cx0) / sc; oy = oy0 + (cy - cy0) / sc;
+        if (sc === 1) { ox = 0; oy = 0; }
+        apply();
+      }, { passive: false });
+      im.addEventListener('touchend', function (e) {
+        if (e.touches.length < 2) d0 = 0;
+        if (sc <= 1.02) { sc = 1; ox = 0; oy = 0; apply(); }
+      });
+      im.addEventListener('dblclick', function () { sc = sc > 1 ? 1 : 2.2; ox = 0; oy = 0; apply(); });
+    })();
     if (m && m.id) {
       var p = document.createElement('div'); p.className = 'lbx__panel';
       p.innerHTML = '<div class="lbx__c" id="lbx-c">بحمّل الكومنتات…</div>' +
@@ -411,7 +435,7 @@
     if (!state.story || !hasStory(state.story)) { openBuilder('wizard'); }
     renderStory();
     await loadMsgs();
-    subscribe(); joinPresence(); initMusic();
+    subscribe(); joinPresence(); initMusic(); checkSpace();
     pingRead();
     setTimeout(showInstall, 1200);
     setInterval(pollChat, 3500);
@@ -432,10 +456,11 @@
 
   /* ================= CHAT ================= */
   async function loadMsgs() {
-    var r = await sb.from('messages').select('*').eq('room', state.room).order('created_at', { ascending: true }).limit(300);
+    var r = await sb.from('messages').select('*').eq('room', state.room).order('created_at', { ascending: false }).limit(300);
     if (r.error) state.msgs = cachedMsgs();
-    else { state.msgs = r.data || []; cacheMsgs(); }
+    else { state.msgs = (r.data || []).slice().reverse(); cacheMsgs(); }
     renderMsgs();
+    paintOlder();
     try { paintSuggestions(); } catch (e) {}
     try { paintAvatars(); } catch (e) {}
     try { keepPushAlive(); } catch (e) {}
@@ -443,6 +468,39 @@
     scrollDown(false);
     paintReads();
     renderStrip();
+  }
+  function paintOlder() {
+    var box = $('#msgs'); if (!box) return;
+    var old = document.getElementById('older-bar');
+    if (state.msgs.length < 300) { if (old) old.remove(); return; }
+    if (!old) {
+      old = document.createElement('button');
+      old.id = 'older-bar';
+      old.className = 'add';
+      old.style.cssText = 'display:block;width:calc(100% - 24px);margin:8px 12px';
+      old.textContent = 'حمّل الرسايل الأقدم';
+      old.onclick = loadOlder;
+      if (box.parentNode) box.parentNode.insertBefore(old, box);
+    }
+  }
+  async function loadOlder() {
+    if (state.loadingOlder || !state.msgs.length) return;
+    state.loadingOlder = true;
+    var bar = document.getElementById('older-bar');
+    if (bar) { bar.disabled = true; bar.textContent = 'بحمّل…'; }
+    var box = $('#msgs');
+    var h0 = box ? box.scrollHeight : 0;
+    var oldest = state.msgs[0].created_at;
+    var r = await sb.from('messages').select('*').eq('room', state.room).lt('created_at', oldest).order('created_at', { ascending: false }).limit(100);
+    state.loadingOlder = false;
+    if (r.error) { if (bar) { bar.disabled = false; bar.textContent = 'حمّل الرسايل الأقدم'; } toast('مش عارفة أحمّل'); return; }
+    var more = (r.data || []).slice().reverse();
+    if (!more.length) { if (bar) bar.remove(); toast('دي أول رسالة عندكم'); return; }
+    state.msgs = more.concat(state.msgs);
+    renderMsgs();
+    paintOlder();
+    if (box) box.scrollTop = box.scrollHeight - h0;
+    toast('اتحمّل ' + nf.format(more.length) + ' رسالة أقدم');
   }
   function renderMsgs() {
     var box = $('#msgs'); box.innerHTML = '';
@@ -739,9 +797,44 @@
     try { paintAvatars(); } catch (e) {}
     if (m.sender !== state.uid) { pingRead(); try { playAlert(); } catch (e) {} }
   }
+  async function checkSpace() {
+    try {
+      if (!navigator.storage || !navigator.storage.estimate) return;
+      var est = await navigator.storage.estimate();
+      if (!est || !est.quota || !est.usage) return;
+      var pct = est.usage / est.quota;
+      if (pct < 0.8) return;
+      try { if (localStorage.getItem('space_warned') === new Date().toDateString()) return; } catch (e) {}
+      var bar = document.createElement('div');
+      bar.id = 'space-bar';
+      bar.style.cssText = 'display:flex;align-items:center;gap:8px;background:#fdf0e6;color:#7a4a1e;border-radius:12px;padding:8px 12px;margin:6px 10px;font-size:12.5px';
+      bar.innerHTML = '<span style="flex:1">التخزين على الجهاز قرب يتملي (' + nf.format(Math.round(pct * 100)) + '%) — نضّف الكاش عشان الأبلكيشن يفضل سريع.</span>' +
+        '<button id="space-go" style="background:#7a4a1e;color:#fff;border:0;border-radius:10px;padding:5px 10px;font-family:inherit">تنضيف</button>' +
+        '<button id="space-x" aria-label="قفل" style="background:none;border:0;color:#7a4a1e;font-size:16px">×</button>';
+      var mm = document.getElementById('msgs');
+      if (mm && mm.parentNode) mm.parentNode.insertBefore(bar, mm);
+      document.getElementById('space-x').onclick = function () { bar.remove(); try { localStorage.setItem('space_warned', new Date().toDateString()); } catch (e) {} };
+      document.getElementById('space-go').onclick = function () {
+        bar.remove();
+        if (window.V3 && window.V3.open) { try { window.V3.open(214); } catch (e) {} }
+      };
+    } catch (e) {}
+  }
   function subscribe() {
     sb.channel('r-' + state.room)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'room=eq.' + state.room }, function (p) { if (p.new) addMsg(p.new); })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: 'room=eq.' + state.room }, function (p) {
+        var id = p && p.old && p.old.id;
+        if (!id) return;
+        state.msgs = (state.msgs || []).filter(function (m) { return m.id !== id; });
+        var el = document.querySelector('#msgs [data-id="' + id + '"]');
+        if (el) {
+          var n = document.createElement('div');
+          n.className = 'day';
+          n.textContent = 'اتمسحت رسالة';
+          el.replaceWith(n);
+        }
+      })
       .subscribe();
   }
   function joinPresence() {
