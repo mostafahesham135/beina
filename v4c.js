@@ -27,14 +27,44 @@
   }
   function sendLocation() {
     if (!navigator.geolocation) return toast('المتصفح ده مش بيدعم الموقع');
-    toast('بجيب مكانك…');
-    navigator.geolocation.getCurrentPosition(function (pos) {
-      var la = pos.coords.latitude.toFixed(5), lo = pos.coords.longitude.toFixed(5);
-      var txt = '📍 مكاني دلوقتي\nhttps://maps.google.com/?q=' + la + ',' + lo;
-      Promise.resolve(V.send(txt)).then(function () { toast('اتبعت مكانك'); }).catch(function () { toast('مبعتش'); });
-    }, function (err) {
-      toast(err && err.code === 1 ? 'مسموح للموقع مقفول — افتحه من إعدادات المتصفح' : 'معرفتش أجيب مكانك');
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    /* شاشة تأكيد: مفيش حاجة بتتبعت غير لما يدوس «ابعت مكاني» */
+    var pos = null;
+    var s = V.wrap('مكانك الحالي', 'مش بيتبعت لحد غير لما تدوس ابعت', function (s2) {
+      s2.body.innerHTML = '<div class="card"><p class="card__t">مكانك</p>' +
+        '<p class="q__s" id="v4c-locst">بندور على مكانك… (المتصفح ممكن يسألك تأذن للموقع)</p>' +
+        '<div class="v3k" id="v4c-locrow" style="display:none"><span>الإحداثيات</span><b id="v4c-locval">—</b></div>' +
+        '</div>' +
+        '<p class="f2hint">لما تدوس «ابعت مكاني»، مريم هتستلم رسالة فيها مكانك الحالي ولينك يفتح الخريطة. لو مش عايز، دوس «إلغاء» — مفيش حاجة بتتبعت لوحدها.</p>' +
+        '<button class="add" id="v4c-locsend" style="margin-top:10px;opacity:.5" disabled>ابعت مكاني</button>' +
+        '<button class="add" id="v4c-loccancel" style="margin-top:8px;background:#f3e4e0;color:var(--rose2)">إلغاء</button>';
+      var sendB = document.getElementById('v4c-locsend');
+      var cancelB = document.getElementById('v4c-loccancel');
+      cancelB.onclick = function () { s2.el.remove(); toast('مبعتش حاجة'); };
+      sendB.onclick = function () {
+        if (!pos) return;
+        sendB.disabled = true;
+        var la = pos.latitude.toFixed(5), lo = pos.longitude.toFixed(5);
+        var txt = '📍 مكاني دلوقتي\nhttps://maps.google.com/?q=' + la + ',' + lo;
+        Promise.resolve(V.send(txt)).then(function () {
+          s2.el.remove(); toast('اتبعت مكانك');
+        }).catch(function () { sendB.disabled = false; toast('مبعتش — جرّب تاني'); });
+      };
+      navigator.geolocation.getCurrentPosition(function (p) {
+        pos = p.coords;
+        var st = document.getElementById('v4c-locst');
+        var row = document.getElementById('v4c-locrow');
+        if (st) st.textContent = 'لقيت مكانك. دوس «ابعت مكاني» لو عايز تبعته.';
+        if (row) row.style.display = '';
+        var val = document.getElementById('v4c-locval');
+        if (val) val.textContent = pos.latitude.toFixed(4) + ', ' + pos.longitude.toFixed(4) + (pos.accuracy ? ' · ±' + Math.round(pos.accuracy) + 'م' : '');
+        var b = document.getElementById('v4c-locsend');
+        if (b) { b.disabled = false; b.style.opacity = '1'; }
+      }, function (err) {
+        var st = document.getElementById('v4c-locst');
+        if (st) st.textContent = err && err.code === 1 ? 'إذن الموقع مقفول في المتصفح. افتحه من إعدادات الموقع وبعدين جرّب تاني.' : 'معرفتش أجيب مكانك دلوقتي.';
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    });
+    return s;
   }
   /* خلي لينك الخريطة دوس عليه */
   function linkify() {
@@ -276,10 +306,10 @@
     if (!V.GROUPS || V.GROUPS.indexOf('جديد') < 0) { try { V.GROUPS.push('جديد'); } catch (e) {} }
     V.reg(371, 'ابعت مكانك', 'جديد', function () {
       V.wrap('ابعت مكانك', 'الطرف التاني يفتح الخريطة بضغطة', function (s) {
-        s.body.innerHTML = V.card('إزاي', V.note('فيه زرار علامة المكان جنب المايك في الشات. بيدوس عليه، بياخد مكانه، وبتبعت رسالة فيها مكانه على خرايط جوجل. الأبلكيشن بيطلب إذن الموقع من المتصفح أول مرة.') ) +
+        s.body.innerHTML = V.card('إزاي', V.note('فيه زرار علامة المكان جنب المايك في الشات. تدوس عليه، بيجيب مكانك، وبيوريك شاشة فيها مكانك وزرارين: «ابعت مكاني» و«إلغاء». مفيش حاجة بتتبعت غير لما تدوس ابعت.') ) +
           V.btn('ابعت مكاني دلوقتي', 'v4c-loc2') +
           V.note('لو المتصفح رافض الموقع، الرسالة مش هتتبعت وهيقلّك السبب.');
-        document.getElementById('v4c-loc2').onclick = function () { s.el.remove(); locationButton(); sendLocation(); };
+        document.getElementById('v4c-loc2').onclick = function () { s.el.remove(); sendLocation(); };
       });
     });
     V.reg(372, 'انسخ الرسالة', 'جديد', function () {
