@@ -458,6 +458,25 @@
           V.note('الملف بيتعمل على جهازك من المصاريف المسجلة.');
       });
     });
+    V.reg(384, 'نبّه العميل على واتساب', 'جديد', function () {
+      V.wrap('نبّه العميل على واتساب', 'رسالة تجديد جاهزة لكل كود قرب يخلص', function (s) {
+        if (!localStorage.getItem('adm_token')) { s.body.innerHTML = V.card('محتاج تدخل من لوحة الأكواد', V.note('افتح لينك اللوحة على الجهاز ده الأول.')); return; }
+        s.body.innerHTML = '<p class="f2hint">بجيب الأكواد…</p>';
+        window.B2.S.sb.rpc('admin_list', { p_token: localStorage.getItem('adm_token') }).then(function (r) {
+          if (r.error) throw r.error;
+          var rows = (r.data || []).filter(function (x) { return x.trial_until; });
+          if (!rows.length) { s.body.innerHTML = V.card('مفيش أكواد بمدة', V.note('كل الأكواد من غير مدة محددة — مفيش حد محتاج تنبيه.')); return; }
+          rows.sort(function (a, b) { return new Date(a.trial_until) - new Date(b.trial_until); });
+          s.body.innerHTML = rows.map(function (x) {
+            var d = Math.ceil((new Date(x.trial_until).getTime() - Date.now()) / 86400000);
+            var msg = 'السلام عليكم 👋\nاشتراككم في بينا (' + (x.label || '') + ') فاضل عليه ' + NF.format(Math.max(0, d)) + ' يوم.\nلو عايزين تجددوا، رد عليّا وأنا أفعّله على طول.\nكود الغرفة: ' + x.code;
+            return V.card((x.label || x.code), '<div class="v3k"><span>الكود</span><b>' + esc(x.code) + '</b></div>' +
+              '<div class="v3k"><span>المدة</span><b class="' + (d > 3 ? 'v3ok' : 'v3bad') + '">' + (d > 0 ? 'فاضل ' + NF.format(d) + ' يوم' : 'خلص') + '</b></div>' +
+              '<a href="https://wa.me/?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener" class="add" style="display:block;text-align:center;text-decoration:none;margin-top:8px">ابعته على واتساب</a>');
+          }).join('') + V.note('الرسالة فيها اسم الكود والمدة المتبقية — بتفتح واتساب جاهزة، وانت اللي بتدوس إرسال.');
+        }).catch(function (e) { console.error('v4c 384', e); s.body.innerHTML = V.card('مش عارفة أجيب الأكواد', V.note('اتأكد إنك داخل بلينك اللوحة.')); });
+      });
+    });
     V.reg(377, 'مصاريف البيت', 'جديد', function () {
       V.wrap('مصاريف البيت', 'مين دفع إيه والفرق بينكوا', function (s) {
         var l = money();
