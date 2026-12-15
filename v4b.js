@@ -133,6 +133,6 @@
   function start() { fixRenew(); watchPanel(); decorate(); V.v4b = { extend: extend, removeRoom: removeRoom, decorate: decorate }; }
   (function wait() {
     if (typeof V.when !== 'function' || !V.ready) { setTimeout(wait, 250); return; }
-    V.when(start);
+    start();
   })();
 })();
