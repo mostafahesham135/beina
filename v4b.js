@@ -132,7 +132,7 @@
 
   function start() { fixRenew(); watchPanel(); decorate(); V.v4b = { extend: extend, removeRoom: removeRoom, decorate: decorate }; }
   (function wait() {
-    if (!window.B2 || !window.B2.S || !window.B2.S.ready || typeof V.when !== 'function') { setTimeout(wait, 250); return; }
+    if (typeof V.when !== 'function' || !V.ready) { setTimeout(wait, 250); return; }
     V.when(start);
   })();
 })();
