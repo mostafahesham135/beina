@@ -1,0 +1,265 @@
+/* بينا — الدفعة الرابعة (371-…): حاجات جديدة حقيقية.
+   ٣٧١ ابعت مكانك · ٣٧٢ انسخ الرسالة · ٣٧٣ تفاعلات على الرسالة · ٣٧٤ حجم خط الكلام
+   ٣٧٥ قايمة مشتريات مشتركة · ٣٧٦ صدّر الكلام كملف */
+(function () {
+  'use strict';
+  var V = window.V3; if (!V) return;
+  var NF = new Intl.NumberFormat('ar-EG', { useGrouping: false });
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function toast(t) { try { window.B2.toast(t); } catch (e) {} }
+  function kv(k, d) { return V.kv(k, d); }
+  function save(k, v) { return V.kvSave(k, v); }
+  function sb() { return (window.B2 && window.B2.S && window.B2.S.sb) || null; }
+  function msgs() { return (window.B2 && window.B2.S && window.B2.S.msgs) || []; }
+
+  /* ================= ٣٧١: ابعت مكانك ================= */
+  function locationButton() {
+    if (document.getElementById('v4c-loc')) return;
+    var mic = document.getElementById('btn-mic');
+    if (!mic || !mic.parentNode) return;
+    var b = document.createElement('button');
+    b.className = 'cbtn';
+    b.id = 'v4c-loc';
+    b.setAttribute('aria-label', 'ابعت مكانك');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.6-4.6-8.3-8.3A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 8.3 6.1C18.6 16.4 12 21 12 21z"/><circle cx="12" cy="11" r="2.1"/></svg>';
+    b.onclick = sendLocation;
+    mic.parentNode.insertBefore(b, mic);
+  }
+  function sendLocation() {
+    if (!navigator.geolocation) return toast('المتصفح ده مش بيدعم الموقع');
+    toast('بجيب مكانك…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var la = pos.coords.latitude.toFixed(5), lo = pos.coords.longitude.toFixed(5);
+      var txt = '📍 مكاني دلوقتي\nhttps://maps.google.com/?q=' + la + ',' + lo;
+      Promise.resolve(V.send(txt)).then(function () { toast('اتبعت مكانك'); }).catch(function () { toast('مبعتش'); });
+    }, function (err) {
+      toast(err && err.code === 1 ? 'مسموح للموقع مقفول — افتحه من إعدادات المتصفح' : 'معرفتش أجيب مكانك');
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  }
+  /* خلي لينك الخريطة دوس عليه */
+  function linkify() {
+    Array.prototype.forEach.call(document.querySelectorAll('#msgs .b__t, #msgs .b'), function (el) {
+      if (el.dataset.v4cl) return;
+      var t = el.textContent || '';
+      if (t.indexOf('maps.google.com/?q=') < 0) return;
+      el.dataset.v4cl = '1';
+      var parts = t.split(/(https:\/\/maps\.google\.com\/\?q=[-0-9.]+,[-0-9.]+)/g);
+      el.innerHTML = parts.map(function (p) {
+        return /^https:\/\/maps\.google\.com/.test(p) ? '<a href="' + p + '" target="_blank" rel="noopener" style="color:var(--rose2);text-decoration:underline">افتح الخريطة</a>' : esc(p);
+      }).join('').replace(/\n/g, '<br>');
+    });
+  }
+
+  /* ================= ٣٧٢ + ٣٧٣: انسخ + تفاعلات ================= */
+  var REACTS = ['😂', '😢', '👍', '🥰'];
+  function bubbleFor(text) {
+    var list = Array.prototype.slice.call(document.querySelectorAll('#msgs .b'));
+    var t = (text || '').trim().slice(0, 40);
+    for (var i = list.length - 1; i >= 0; i--) {
+      if ((list[i].innerText || '').indexOf(t) >= 0) return list[i];
+    }
+    return null;
+  }
+  function setReaction(id, emoji, el) {
+    var s = sb(); if (!s) return;
+    s.from('messages').update({ reaction: emoji }).eq('id', id).then(function (r) {
+      if (r.error) return toast('مش عارفة أحطها');
+      var old = el.querySelector('.v4c-rx');
+      if (old) old.remove();
+      if (emoji) {
+        var sp = document.createElement('span');
+        sp.className = 'v4c-rx';
+        sp.textContent = emoji;
+        sp.style.cssText = 'font-size:12px;margin-inline-start:6px';
+        el.appendChild(sp);
+      }
+      toast(emoji ? 'اتحطت' : 'اتشالت');
+    });
+  }
+  function decorateActions() {
+    var mo = document.querySelector('.modal .modal__card');
+    if (!mo || mo.dataset.v4c) return;
+    var p = mo.querySelector('p');
+    if (!p) return;
+    mo.dataset.v4c = '1';
+    var text = p.textContent || '';
+    var acts = mo.querySelector('.act') || mo;
+    var cp = document.createElement('button');
+    cp.className = 'act__b';
+    cp.textContent = 'انسخ';
+    cp.onclick = function () {
+      var t = (bubbleFor(text) || {}).innerText || text;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(function () { toast('اتنسخت'); }).catch(function () { toast('مش عارفة أنسخ'); });
+      } else toast('النسخ مش متاح هنا');
+    };
+    acts.appendChild(cp);
+    var bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:10px 0 4px';
+    REACTS.forEach(function (e) {
+      var rb = document.createElement('button');
+      rb.textContent = e;
+      rb.style.cssText = 'font-size:20px;background:#f9f1f2;border:0;border-radius:12px;padding:6px 10px';
+      rb.onclick = function () {
+        var el = bubbleFor(text);
+        var id = el ? el.dataset.id : '';
+        mo.remove();
+        if (!id) return toast('مش لاقي الرسالة');
+        setReaction(id, e, el);
+      };
+      bar.appendChild(rb);
+    });
+    mo.appendChild(bar);
+  }
+
+  /* ================= ٣٧٤: حجم خط الكلام ================= */
+  function fontSize(px) {
+    try { localStorage.setItem('v4c_fs', String(px)); } catch (e) {}
+    applyFont();
+  }
+  function applyFont() {
+    var px = parseInt(localStorage.getItem('v4c_fs') || '15', 10);
+    var st = document.getElementById('v4c-fs-css');
+    if (!st) { st = document.createElement('style'); st.id = 'v4c-fs-css'; document.head.appendChild(st); }
+    st.textContent = '#msgs .b{font-size:' + px + 'px !important;line-height:1.65}' +
+      '#msgs .b .b__t{font-size:' + px + 'px !important}';
+  }
+
+  /* ================= ٣٧٥: قايمة مشتريات ================= */
+  function shopList() { return ((kv('shop', {}) || {}).list) || []; }
+  function paintShop() {
+    var us = document.getElementById('us');
+    if (!us) return;
+    var old = document.getElementById('v4c-shop');
+    if (!old) { old = document.createElement('div'); old.id = 'v4c-shop'; }
+    var list = shopList();
+    var open = list.filter(function (x) { return !x.done; }).length;
+    old.innerHTML = '<div class="card"><p class="card__t">قايمة المشتريات' + (list.length ? ' · ' + NF.format(open) + ' فاضل' : '') + '</p>' +
+      (list.length ? list.map(function (x, i) {
+        return '<button data-v4s="' + i + '" style="display:flex;width:100%;text-align:start;gap:8px;align-items:center;background:none;border:0;border-bottom:1px dashed var(--line);padding:8px 0;font-family:inherit;font-size:13.5px;color:var(--ink);' + (x.done ? 'opacity:.55;text-decoration:line-through' : '') + '">' +
+          '<span>' + (x.done ? '✅' : '⬜') + '</span><span style="flex:1">' + esc(x.t) + '</span></button>';
+      }).join('') : '<p class="q__s">فاضية — ضيف أول حاجة</p>') +
+      '<div style="display:flex;gap:6px;margin-top:10px"><input id="v4c-shop-in" placeholder="عيش، لبن، حاجة للبيت…" style="flex:1;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13.5px;font-family:inherit" />' +
+      '<button id="v4c-shop-add" style="background:var(--rose);color:#fff;border:0;border-radius:12px;padding:9px 14px;font-weight:600;font-family:inherit">ضيف</button></div>' +
+      (list.some(function (x) { return x.done; }) ? '<button id="v4c-shop-clear" style="margin-top:8px;background:#f3e4e0;color:var(--rose2);border:0;border-radius:12px;padding:8px 12px;font-size:12.5px;font-family:inherit">شيل اللي اتشطب</button>' : '') +
+      '</div>';
+    if (!old.parentNode) us.appendChild(old);
+    Array.prototype.forEach.call(old.querySelectorAll('[data-v4s]'), function (b) {
+      b.onclick = function () {
+        var i = parseInt(b.dataset.v4s, 10), l = shopList().slice();
+        l[i].done = !l[i].done;
+        save('shop', { list: l }).then(paintShop);
+      };
+    });
+    var inp = old.querySelector('#v4c-shop-in');
+    var add = function () {
+      var v = (inp.value || '').trim();
+      if (!v) return;
+      var l = shopList().slice(); l.push({ t: v.slice(0, 70), done: false });
+      inp.value = '';
+      save('shop', { list: l }).then(paintShop);
+    };
+    old.querySelector('#v4c-shop-add').onclick = add;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    var cl = old.querySelector('#v4c-shop-clear');
+    if (cl) cl.onclick = function () { save('shop', { list: shopList().filter(function (x) { return !x.done; }) }).then(paintShop); };
+  }
+
+  /* ================= ٣٧٦: صدّر الكلام ================= */
+  function transcript() {
+    var list = msgs().slice();
+    if (!list.length) return '';
+    var out = ['بينا — نسخة من الكلام', 'عدد الرسايل: ' + NF.format(list.length), ''];
+    var lastDay = '';
+    list.forEach(function (m) {
+      var d = new Date(m.created_at);
+      var day = d.toLocaleDateString('ar-EG');
+      if (day !== lastDay) { out.push('— ' + day + ' —'); lastDay = day; }
+      var who = m.sender === (window.B2.S.uid) ? 'أنا' : ((window.B2.S.partner && window.B2.S.partner.name) || 'التاني');
+      var body = (m.body || '').trim();
+      if (!body) body = m.kind === 'photo' ? '[صورة]' : m.kind === 'voice' ? '[رسالة صوتية]' : '[' + (m.kind || 'رسالة') + ']';
+      out.push(d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' · ' + who + ': ' + body.replace(/\s+/g, ' '));
+    });
+    return out.join('\n');
+  }
+
+  function regAll() {
+    if (!V.GROUPS || V.GROUPS.indexOf('جديد') < 0) { try { V.GROUPS.push('جديد'); } catch (e) {} }
+    V.reg(371, 'ابعت مكانك', 'جديد', function () {
+      V.wrap('ابعت مكانك', 'الطرف التاني يفتح الخريطة بضغطة', function (s) {
+        s.body.innerHTML = V.card('إزاي', V.note('فيه زرار علامة المكان جنب المايك في الشات. بيدوس عليه، بياخد مكانه، وبتبعت رسالة فيها مكانه على خرايط جوجل. الأبلكيشن بيطلب إذن الموقع من المتصفح أول مرة.') ) +
+          V.btn('ابعت مكاني دلوقتي', 'v4c-loc2') +
+          V.note('لو المتصفح رافض الموقع، الرسالة مش هتتبعت وهيقلّك السبب.');
+        document.getElementById('v4c-loc2').onclick = function () { s.el.remove(); locationButton(); sendLocation(); };
+      });
+    });
+    V.reg(372, 'انسخ الرسالة', 'جديد', function () {
+      V.wrap('انسخ الرسالة', 'من قائمة الرسالة نفسها', function (s) {
+        s.body.innerHTML = V.card('فين؟', V.note('دوس مطوّل على أي رسالة، هتلاقي «انسخ» جوه القائمة جنب رد و♥ وتعديل.') ) +
+          V.note('بينسخ نص الرسالة زي ما هو، وينفع تلزقه في أي مكان.');
+      });
+    });
+    V.reg(373, 'تفاعلات على الرسالة', 'جديد', function () {
+      V.wrap('تفاعلات على الرسالة', '😂 😢 👍 🥰 غير القلب', function (s) {
+        s.body.innerHTML = V.card('إزاي', V.note('من قائمة الرسالة (دوس مطوّل) هتلاقي أربع تفاعلات تحت. اللي تختاره بيتحفظ على الرسالة وبيبان للاتنين.') ) +
+          V.note('لو حبيت تشيله، دوس نفس التفاعل تاني.');
+      });
+    });
+    V.reg(374, 'حجم خط الكلام', 'جديد', function () {
+      V.wrap('حجم خط الكلام', 'كبّر أو صغّر كلام الشات', function (s) {
+        var cur = parseInt(localStorage.getItem('v4c_fs') || '15', 10);
+        function paint() {
+          s.body.innerHTML = V.card('المقاس دلوقتي', '<div class="v3k"><span>الخط</span><b>' + NF.format(cur) + ' بكسل</b></div>') +
+            '<div class="card"><p class="card__t">اختار</p><div class="f2sw">' +
+            [13, 15, 17, 19].map(function (x) { return '<button data-fs="' + x + '" class="' + (cur === x ? 'on' : '') + '">' + NF.format(x) + '</button>'; }).join('') +
+            '</div></div>' +
+            V.note('التغيير بيبان في الشات على الجهاز ده بس — مش بيغيّر شكل شاشة الطرف التاني.');
+          Array.prototype.forEach.call(s.body.querySelectorAll('[data-fs]'), function (b) {
+            b.onclick = function () { cur = parseInt(b.dataset.fs, 10); fontSize(cur); paint(); };
+          });
+        }
+        paint();
+      });
+    });
+    V.reg(375, 'قايمة مشتريات', 'جديد', function () {
+      V.wrap('قايمة مشتريات', 'حاجة للبيت — بتتشطب وانتوا شايفينها', function (s) {
+        var l = shopList();
+        s.body.innerHTML = V.card('دلوقتي', l.length ? l.map(function (x) { return '<div class="v3k"><span>' + (x.done ? '✅ ' : '⬜ ') + esc(x.t) + '</span></div>'; }).join('') : V.note('فاضية لسه.')) +
+          V.note('القايمة موجودة كمان على شاشة «بينا» تحت — تضيف وتشطب من هناك.');
+      });
+    });
+    V.reg(376, 'صدّر الكلام', 'جديد', function () {
+      V.wrap('صدّر الكلام', 'ملف نصي فيه كل رسايلكم', function (s) {
+        var txt = transcript();
+        if (!txt) { s.body.innerHTML = V.card('مفيش كلام', V.note('لسه مفيش رسايل في الغرفة.')); return; }
+        var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        s.body.innerHTML = V.card('الملف', '<div class="v3k"><span>رسايل</span><b>' + NF.format(msgs().length) + '</b></div>' +
+          '<div class="v3k"><span>حجم</span><b>' + V.bytes(blob.size) + '</b></div>') +
+          '<div class="card"><p class="card__t">أول كام سطر</p><p class="q__s" style="white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto">' + esc(txt.slice(0, 500)) + '</p></div>' +
+          '<a href="' + url + '" download="beina-messages.txt" class="add" style="display:block;text-align:center;text-decoration:none;margin-top:8px">نزّل الملف</a>' +
+          V.note('الملف بيتعمل على جهازك من الرسايل اللي متحمّلة هنا — مفيش حاجة بتطلع لسيرفر تاني.');
+      });
+    });
+  }
+
+  function start() {
+    regAll();
+    try { V.repaint && V.repaint(); } catch (e) {}
+    locationButton();
+    applyFont();
+    paintShop();
+    var ob = new MutationObserver(function () { decorateActions(); linkify(); });
+    ob.observe(document.body, { childList: true, subtree: true });
+    setInterval(function () { locationButton(); decorateActions(); linkify(); }, 1500);
+    setInterval(function () {
+      var us = document.getElementById('scr-us');
+      if (us && !us.hidden && !document.getElementById('v4c-shop')) paintShop();
+    }, 2000);
+    V.v4c = { sendLocation: sendLocation, transcript: transcript, fontSize: fontSize, paintShop: paintShop };
+  }
+  (function wait() {
+    if (typeof V.when !== 'function' || !V.ready) { setTimeout(wait, 250); return; }
+    start();
+  })();
+})();
