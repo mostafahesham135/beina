@@ -130,7 +130,36 @@
     };
   }
 
-  function start() { fixRenew(); watchPanel(); decorate(); V.v4b = { extend: extend, removeRoom: removeRoom, decorate: decorate }; }
+
+  /* ---------- ٥) «ضيف حاجة» في بينا كان ميت: نفس الـid متكرر على سطر «فكرة تعملها» ---------- */
+  function fixTodoButton() {
+    var all = document.querySelectorAll('#us-todo');
+    for (var i = 0; i < all.length; i++) {
+      var b = all[i];
+      if (b.tagName !== 'BUTTON' || b.__v4b) continue;
+      b.__v4b = 1;
+      b.onclick = function () {
+        var btn = this;
+        V.ask('حاجة نعملها مع بعض', '').then(function (v) {
+          if (!v || !v.trim()) return;
+          var list = (V.kv('todo', {}) || {}).list || [];
+          var next = list.concat([v.trim().slice(0, 80)]);
+          V.kvSave('todo', { list: next }).then(function (ok) {
+            if (!ok) return;
+            var card = btn.parentNode;
+            var line = document.createElement('div');
+            line.className = 'lbx__cm';
+            line.textContent = '• ' + v.trim().slice(0, 80);
+            card.insertBefore(line, btn);
+            var empty = card.querySelector('.q__s');
+            if (empty) empty.remove();
+          });
+        });
+      };
+    }
+  }
+
+  function start() { fixRenew(); watchPanel(); decorate(); fixTodoButton(); setInterval(fixTodoButton, 1500); V.v4b = { extend: extend, removeRoom: removeRoom, decorate: decorate }; }
   (function wait() {
     if (typeof V.when !== 'function' || !V.ready) { setTimeout(wait, 250); return; }
     start();
