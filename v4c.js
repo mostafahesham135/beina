@@ -124,6 +124,20 @@
       } else toast('النسخ مش متاح هنا');
     };
     acts.appendChild(cp);
+    var rm = document.createElement('button');
+    rm.className = 'act__b';
+    rm.textContent = 'فكرني';
+    rm.onclick = function () {
+      var el = bubbleFor(text);
+      var id = el ? el.dataset.id : '';
+      mo.remove();
+      V.ask('بعد كام؟ اكتب: 1 = ساعة، 3 = ٣ ساعات، 24 = بكرة', '1').then(function (v) {
+        var h = parseInt(v, 10);
+        if (!h || h <= 0) return;
+        addReminder(id, text, Math.min(72, h) * 3600000);
+      });
+    };
+    acts.appendChild(rm);
     var bar = document.createElement('div');
     bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:10px 0 4px';
     REACTS.forEach(function (e) {
@@ -302,6 +316,57 @@
     });
   }
 
+
+  /* ================= ٣٨٠: فكرني بالرسالة ================= */
+  function reminders() { try { return JSON.parse(localStorage.getItem('v4c_rem') || '[]'); } catch (e) { return []; } }
+  function saveRem(l) { try { localStorage.setItem('v4c_rem', JSON.stringify(l.slice(-20))); } catch (e) {} }
+  function addReminder(id, text, ms) {
+    var l = reminders();
+    l.push({ id: id, t: String(text || '').slice(0, 80), at: Date.now() + ms });
+    saveRem(l);
+    toast('هفكرك');
+  }
+  function checkReminders() {
+    var due = reminders().filter(function (r) { return r.at <= Date.now(); });
+    var box = document.getElementById('v4c-rembar');
+    if (!due.length) { if (box) box.remove(); return; }
+    var msgsBox = document.getElementById('msgs');
+    if (!msgsBox || !msgsBox.parentNode) return;
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'v4c-rembar';
+      box.style.cssText = 'display:flex;align-items:center;gap:8px;background:#fdf0e6;color:#7a4a1e;border-radius:12px;padding:8px 12px;margin:6px 10px;font-size:12.5px';
+      msgsBox.parentNode.insertBefore(box, msgsBox);
+    }
+    box.innerHTML = '<span style="flex:1">⏰ فاكر؟ ' + esc(due[0].t) + '</span>' +
+      '<button id="v4c-remok" style="background:#7a4a1e;color:#fff;border:0;border-radius:10px;padding:5px 10px;font-family:inherit">تم</button>';
+    box.querySelector('#v4c-remok').onclick = function () {
+      var l = reminders().filter(function (r) { return r.at > Date.now(); });
+      saveRem(l); box.remove();
+    };
+  }
+
+  /* ================= ٣٨١: حالة سريعة ================= */
+  var STATUS = [['في الطريق', '🚗'], ['وصلت', '📍'], ['هتأخر شوية', '⏰']];
+  function sendStatus(txt, emo) {
+    var d = new Date();
+    var t = d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    return Promise.resolve(V.send(emo + ' ' + txt + ' — ' + t)).then(function () { toast('اتبعت'); });
+  }
+  function paintStatus() {
+    var us = document.getElementById('us');
+    if (!us) return;
+    var old = document.getElementById('v4c-status');
+    if (!old) { old = document.createElement('div'); old.id = 'v4c-status'; }
+    old.innerHTML = '<div class="card"><p class="card__t">قولها إنت فين</p><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      STATUS.map(function (x, i) { return '<button data-st="' + i + '" style="flex:1;min-width:96px;background:#f7e9ee;color:var(--rose2);border:0;border-radius:12px;padding:9px;font-weight:600;font-family:inherit;font-size:12.5px">' + x[1] + ' ' + esc(x[0]) + '</button>'; }).join('') +
+      '</div><p class="f2hint" style="margin-top:8px">بتبعت رسالة عادية بالساعة — تظهر في الشات على طول.</p></div>';
+    if (!old.parentNode) us.appendChild(old);
+    Array.prototype.forEach.call(old.querySelectorAll('[data-st]'), function (b) {
+      b.onclick = function () { var x = STATUS[parseInt(b.dataset.st, 10)]; sendStatus(x[0], x[1]); };
+    });
+  }
+
   function regAll() {
     if (!V.GROUPS || V.GROUPS.indexOf('جديد') < 0) { try { V.GROUPS.push('جديد'); } catch (e) {} }
     V.reg(371, 'ابعت مكانك', 'جديد', function () {
@@ -345,6 +410,52 @@
         var l = shopList();
         s.body.innerHTML = V.card('دلوقتي', l.length ? l.map(function (x) { return '<div class="v3k"><span>' + (x.done ? '✅ ' : '⬜ ') + esc(x.t) + '</span></div>'; }).join('') : V.note('فاضية لسه.')) +
           V.note('القايمة موجودة كمان على شاشة «بينا» تحت — تضيف وتشطب من هناك.');
+      });
+    });
+    V.reg(380, 'فكرني بالرسالة', 'جديد', function () {
+      V.wrap('فكرني بالرسالة', 'تذكير يظهر لك انت بس', function (s) {
+        s.body.innerHTML = V.card('إزاي', V.note('من قائمة أي رسالة (دوس مطوّل) هتلاقي «فكرني». تختار بعد ساعة أو ٣ ساعات أو بكرة، وأول ما تفتح الأبلكيشن بعد الميعاد بيظهر شريط فوق الشات فيه الرسالة وزرار «تم».') ) +
+          V.note('التذكير على الجهاز ده بس — مش بيوصل للطرف التاني.');
+      });
+    });
+    V.reg(381, 'حالة سريعة', 'جديد', function () {
+      V.wrap('حالة سريعة', 'في الطريق · وصلت · هتأخر', function (s) {
+        s.body.innerHTML = V.card('الزراير', '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          STATUS.map(function (x, i) { return '<button data-st2="' + i + '" style="flex:1;min-width:96px;background:#f7e9ee;color:var(--rose2);border:0;border-radius:12px;padding:10px;font-weight:600;font-family:inherit">' + x[1] + ' ' + esc(x[0]) + '</button>'; }).join('') +
+          '</div>') + V.note('الكارت موجود على شاشة «بينا» تحت، والضغط بيبعت رسالة عادية في الشات بالساعة.');
+        Array.prototype.forEach.call(s.body.querySelectorAll('[data-st2]'), function (b) {
+          b.onclick = function () { var x = STATUS[parseInt(b.dataset.st2, 10)]; sendStatus(x[0], x[1]); };
+        });
+      });
+    });
+    V.reg(382, 'انسخ قايمة المشتريات', 'جديد', function () {
+      V.wrap('انسخ قايمة المشتريات', 'تبعتھا على واتساب أو لأي حد', function (s) {
+        var l = shopList();
+        if (!l.length) { s.body.innerHTML = V.card('القايمة فاضية', V.note('ضيف حاجات من كارت «قايمة المشتريات» على شاشة بينا الأول.')); return; }
+        var txt = 'قايمة المشتريات:\n' + l.map(function (x) { return (x.done ? '✅ ' : '• ') + x.t; }).join('\n');
+        s.body.innerHTML = V.card('النص', '<p class="q__s" style="white-space:pre-wrap;background:#f9f1f2;border-radius:14px;padding:12px">' + esc(txt) + '</p>' +
+          V.btn('انسخ', 'v4c-copyshop')) + V.note('بينسخ القايمة كنص عادي.');
+        document.getElementById('v4c-copyshop').onclick = function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast('اتنسخت'); }).catch(function () { toast('مش عارفة أنسخ'); });
+          else toast('النسخ مش متاح هنا');
+        };
+      });
+    });
+    V.reg(383, 'نزّل المصاريف', 'جديد', function () {
+      V.wrap('نزّل المصاريف', 'ملف يفتح في إكسل', function (s) {
+        var l = money();
+        if (!l.length) { s.body.innerHTML = V.card('مفيش مصاريف', V.note('سجّل مصروف من كارت «مصاريف البيت» على شاشة بينا الأول.')); return; }
+        var me = (window.B2.S.uid) || '';
+        var rows = [['الحاجة', 'المبلغ', 'مين دفع', 'التاريخ']].concat(l.map(function (x) {
+          return [x.t, x.amount, x.who === me ? 'أنا' : 'التاني', new Date(x.at || Date.now()).toLocaleDateString('ar-EG')];
+        }));
+        var csv = '\ufeff' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        s.body.innerHTML = V.card('الملف', '<div class="v3k"><span>مصاريف</span><b>' + NF.format(l.length) + '</b></div>' +
+          '<div class="v3k"><span>الإجمالي</span><b>' + NF.format(l.reduce(function (a, x) { return a + (Number(x.amount) || 0); }, 0)) + ' جنيه</b></div>') +
+          '<a href="' + url + '" download="beina-expenses.csv" class="add" style="display:block;text-align:center;text-decoration:none;margin-top:8px">نزّل الملف</a>' +
+          V.note('الملف بيتعمل على جهازك من المصاريف المسجلة.');
       });
     });
     V.reg(377, 'مصاريف البيت', 'جديد', function () {
@@ -395,12 +506,15 @@
     applyFont();
     paintShop();
     paintMoney();
+    paintStatus();
+    checkReminders();
+    setInterval(checkReminders, 30000);
     var ob = new MutationObserver(function () { decorateActions(); linkify(); });
     ob.observe(document.body, { childList: true, subtree: true });
     setInterval(function () { locationButton(); decorateActions(); linkify(); }, 1500);
     setInterval(function () {
       var us = document.getElementById('scr-us');
-      if (us && !us.hidden) { if (!document.getElementById('v4c-shop')) paintShop(); if (!document.getElementById('v4c-money')) paintMoney(); }
+      if (us && !us.hidden) { if (!document.getElementById('v4c-shop')) paintShop(); if (!document.getElementById('v4c-money')) paintMoney(); if (!document.getElementById('v4c-status')) paintStatus(); }
     }, 2000);
     V.v4c = { sendLocation: sendLocation, transcript: transcript, fontSize: fontSize, paintShop: paintShop };
   }
