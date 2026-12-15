@@ -143,6 +143,6 @@
   /* v3.js بيجهّز V.when جوه boot، وboot بيستنى extras.js — فالملف ده ممكن يوصل قبله */
   (function wait() {
     if (typeof V.when !== 'function' || !V.ready) { setTimeout(wait, 250); return; }
-    V.when(start);
+    start();
   })();
 })();
