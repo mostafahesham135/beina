@@ -2146,7 +2146,7 @@
       '<div class="card"><p class="card__t">تصدير مشفر</p><p class="q__s">ملف فيه رسايلكم متقفل بكلمة سر انت بتكتبها. لسه مفيش استرجاع جوه الأبليكيشن — ده تصدير مش نسخة احتياطية، ولو نسيت كلمة السر الملف مش هيتفتح.</p>' +
       '<button class="add" id="pv-backup" style="margin-top:8px">نزّل التصدير</button></div>' +
       '<div class="card"><p class="card__t">مين يقدر يدخل</p><p class="q__s">الغرفة دي مقفولة على مقعدين بالظبط، ومحدش يدخل غير بالكود اللي انت بتبعته. بس خد بالك: الكود + الاسم مش تأكيد هوية — أي حد معاه الكود ويختار اسم يقدر ياخد المقعد. قفل الـ٤ أرقام بيمنع حد ياخد مقعدك من جهاز تاني، لكنه مش بيثبت مين انت.</p></div>' +
-      '<div class="card"><p class="card__t">الإشعارات</p><p class="q__s">بتوصل من غير صوت ولا اهتزاز، وبتفضل شغالة لحد ما تدوس «إلغاء الإشعارات» بنفسك. مفيش حاجة تانية بتلغيها.</p>' +
+      '<div class="card"><p class="card__t">الإشعارات</p><p class="q__s">جوه الأبلكيشن بس دلوقتي — مفيش تنبيه بيوصلك وانت قافله. «فعّل» بيسجّل الجهاز عشان يبقى جاهز، و«إلغاء» بيشيله.</p>' +
       '<div class="act" style="gap:8px;margin-top:8px"><button class="act__b" id="pv-push-on">فعّل الإشعارات</button><button class="act__b" id="pv-push-off">إلغاء الإشعارات</button></div></div>' +
       '<div class="card"><p class="card__t">إخفاء نص الإشعارات</p><p class="q__s">الإشعار يبقى «رسالة جديدة» من غير اسم ولا كلام، لو حد شاف شاشتك.</p>' +
       '<button class="add" id="pv-hide" style="margin-top:8px">' + ((state.kv.hidepush && state.kv.hidepush.on) ? 'شيل الإخفاء' : 'فعّل الإخفاء') + '</button></div>' +
@@ -2565,7 +2565,7 @@
         await sb.from('push_subs').delete().eq('endpoint', ep);
       }
       localStorage.removeItem('push_on');
-      toast('الإشعارات اتلغت — مش هتوصلك لحد ما تفعلها تاني');
+      toast('الإشعارات اتلغت من الجهاز ده');
     } catch (e) { toast('مش عارفة ألغيها'); }
   }
   async function enablePush() {
@@ -2581,7 +2581,7 @@
       var r = await sb.from('push_subs').upsert({ endpoint: j.endpoint, room: state.room, uid: state.uid, p256dh: j.keys.p256dh, auth: j.keys.auth });
       if (r.error) { console.error(r.error); return toast('مش عارفة أحفظ الإشعارات'); }
       localStorage.setItem('push_on', '1');
-      toast('الإشعارات اتفعلت ♥');
+      toast('اتسجل الجهاز — بس الإرسال برّه الأبلكيشن لسه مش متفعّل');
     } catch (e) { console.error(e); toast('مش قادرة أفعّل الإشعارات'); }
   }
   var titleEl = document.querySelector('#scr-chat .top__title');
