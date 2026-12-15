@@ -183,6 +183,95 @@
     return out.join('\n');
   }
 
+
+  /* ================= ٣٧٧: مصاريف البيت ================= */
+  function money() { return ((kv('money', {}) || {}).list) || []; }
+  function moneyBalance() {
+    var me = (window.B2.S.uid) || '';
+    var bal = 0;
+    money().forEach(function (x) { bal += (x.who === me ? 1 : -1) * (Number(x.amount) || 0); });
+    return bal;
+  }
+  function paintMoney() {
+    var us = document.getElementById('us');
+    if (!us) return;
+    var old = document.getElementById('v4c-money');
+    if (!old) { old = document.createElement('div'); old.id = 'v4c-money'; }
+    var l = money().slice(-8).reverse();
+    var bal = moneyBalance();
+    var me = (window.B2.S.uid) || '';
+    old.innerHTML = '<div class="card"><p class="card__t">مصاريف البيت</p>' +
+      '<div class="v3k"><span>' + (bal === 0 ? 'متعادلين' : bal > 0 ? 'دفعت أكتر بـ' : 'عليك') + '</span><b class="' + (bal >= 0 ? 'v3ok' : 'v3bad') + '">' + (bal === 0 ? '—' : NF.format(Math.abs(bal)) + ' جنيه') + '</b></div>' +
+      (l.length ? l.map(function (x) {
+        return '<div class="v3k"><span>' + esc(x.t) + ' · ' + (x.who === me ? 'أنا' : 'التاني') + '</span><b>' + NF.format(x.amount) + '</b></div>';
+      }).join('') : '<p class="q__s">مفيش مصاريف مسجلة</p>') +
+      '<div style="display:flex;gap:6px;margin-top:10px"><input id="v4c-mo-t" placeholder="إيه؟ (أكل، بنزين…)" style="flex:1;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px;font-family:inherit" />' +
+      '<input id="v4c-mo-a" type="number" inputmode="numeric" placeholder="جنيه" style="width:78px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px;font-family:inherit" /></div>' +
+      '<div style="display:flex;gap:6px;margin-top:6px"><button id="v4c-mo-add" style="flex:1;background:var(--rose);color:#fff;border:0;border-radius:12px;padding:9px;font-weight:600;font-family:inherit">ضيف مصروف</button></div>' +
+      '<p class="f2hint" style="margin-top:8px">اللي بتسجله هنا بيقول مين دفع إيه، والفرق بينكوا بيظهر فوق.</p></div>';
+    if (!old.parentNode) us.appendChild(old);
+    old.querySelector('#v4c-mo-add').onclick = function () {
+      var t = (old.querySelector('#v4c-mo-t').value || '').trim();
+      var a = parseInt(old.querySelector('#v4c-mo-a').value, 10);
+      if (!t || !a || a <= 0) return toast('اكتب الحاجة والمبلغ');
+      var list = money().slice();
+      list.push({ t: t.slice(0, 50), amount: a, who: me, at: new Date().toISOString() });
+      save('money', { list: list }).then(paintMoney);
+    };
+  }
+
+  /* ================= ٣٧٨: المناسبات على تقويم الموبايل ================= */
+  function icsFor(name, dateStr) {
+    var d = (dateStr || '').replace(/-/g, '');
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//beina//ar//', 'BEGIN:VEVENT',
+      'UID:' + Date.now() + '@beina', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d,
+      'SUMMARY:' + name, 'DESCRIPTION:من بينا', 'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY',
+      'DESCRIPTION:' + name, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  }
+
+  /* ================= ٣٧٩: ميزانية الفرح ================= */
+  function budget() { return (kv('budget', {}) || {}); }
+  function paintBudget(s, rerender) {
+    var b = budget();
+    var items = b.items || [];
+    var spent = items.reduce(function (a, x) { return a + (Number(x.amount) || 0); }, 0);
+    var total = Number(b.total) || 0;
+    var left = total - spent;
+    s.body.innerHTML = V.card('الموقف', '<div class="v3k"><span>الميزانية</span><b>' + (total ? NF.format(total) + ' جنيه' : 'لسه محددة') + '</b></div>' +
+      '<div class="v3k"><span>اتصرف</span><b>' + NF.format(spent) + '</b></div>' +
+      '<div class="v3k"><span>فاضل</span><b class="' + (left >= 0 ? 'v3ok' : 'v3bad') + '">' + (total ? NF.format(left) : '—') + '</b></div>' +
+      (total ? '<div style="height:8px;border-radius:6px;background:#f2e4e7;overflow:hidden;margin:10px 0"><div style="height:100%;width:' + Math.min(100, Math.round(spent / total * 100)) + '%;background:var(--rose)"></div></div>' : '')) +
+      V.card('حدّد الميزانية', '<input id="v4b-total" type="number" inputmode="numeric" placeholder="مثلاً ٥٠٠٠٠" value="' + (total || '') + '" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;font-family:inherit" />' +
+        V.btn('احفظ', 'v4b-save')) +
+      V.card('المصروفات', (items.length ? items.map(function (x, i) {
+        return '<div class="v3k"><span>' + esc(x.t) + '</span><b>' + NF.format(x.amount) + ' <button data-bd="' + i + '" style="background:none;border:0;color:var(--ink2)">×</button></b></div>';
+      }).join('') : '<p class="q__s">مفيش مصروفات</p>') +
+        '<div style="display:flex;gap:6px;margin-top:10px"><input id="v4b-it" placeholder="إيه؟ (فستان، قاعة…)" style="flex:1;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px;font-family:inherit" />' +
+        '<input id="v4b-am" type="number" inputmode="numeric" placeholder="جنيه" style="width:80px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px;font-family:inherit" /></div>' +
+        V.btn('ضيف مصروف', 'v4b-addit'));
+    document.getElementById('v4b-save').onclick = function () {
+      var v = parseInt(s.body.querySelector('#v4b-total').value, 10);
+      if (!v || v <= 0) return toast('اكتب رقم');
+      save('budget', { total: v, items: budget().items || [] }).then(rerender);
+    };
+    document.getElementById('v4b-addit').onclick = function () {
+      var t = (s.body.querySelector('#v4b-it').value || '').trim();
+      var a = parseInt(s.body.querySelector('#v4b-am').value, 10);
+      if (!t || !a || a <= 0) return toast('اكتب الحاجة والمبلغ');
+      var items2 = (budget().items || []).slice();
+      items2.push({ t: t.slice(0, 50), amount: a });
+      save('budget', { total: budget().total || 0, items: items2 }).then(rerender);
+    };
+    Array.prototype.forEach.call(s.body.querySelectorAll('[data-bd]'), function (x) {
+      x.onclick = function () {
+        var items3 = (budget().items || []).slice();
+        items3.splice(parseInt(x.dataset.bd, 10), 1);
+        save('budget', { total: budget().total || 0, items: items3 }).then(rerender);
+      };
+    });
+  }
+
   function regAll() {
     if (!V.GROUPS || V.GROUPS.indexOf('جديد') < 0) { try { V.GROUPS.push('جديد'); } catch (e) {} }
     V.reg(371, 'ابعت مكانك', 'جديد', function () {
@@ -228,6 +317,32 @@
           V.note('القايمة موجودة كمان على شاشة «بينا» تحت — تضيف وتشطب من هناك.');
       });
     });
+    V.reg(377, 'مصاريف البيت', 'جديد', function () {
+      V.wrap('مصاريف البيت', 'مين دفع إيه والفرق بينكوا', function (s) {
+        var l = money();
+        s.body.innerHTML = V.card('دلوقتي', '<div class="v3k"><span>مصاريف مسجلة</span><b>' + NF.format(l.length) + '</b></div>') +
+          V.note('الكارت موجود على شاشة «بينا» تحت — بتسجل المصروف ومين دفعه، والفرق بيظهر للاتنين.');
+      });
+    });
+    V.reg(378, 'المناسبات على التقويم', 'جديد', function () {
+      V.wrap('المناسبات على التقويم', 'تنزّل اليوم المميز ملف يفتح في تقويم موبايلك', function (s) {
+        var b = kv('bigday', null);
+        if (!b || !b.d) { s.body.innerHTML = V.card('مفيش يوم محدد', V.note('حدد «يوم مميز» الأول من تاب أكتر (١٤٠)، وبعدها ارجع هنا.')); return; }
+        var txt = icsFor(b.n || 'يوم مميز', b.d);
+        var blob = new Blob([txt], { type: 'text/calendar;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        s.body.innerHTML = V.card('الملف', '<div class="v3k"><span>المناسبة</span><b>' + esc(b.n || '') + '</b></div>' +
+          '<div class="v3k"><span>التاريخ</span><b>' + esc(b.d) + '</b></div>') +
+          '<a href="' + url + '" download="beina-event.ics" class="add" style="display:block;text-align:center;text-decoration:none;margin-top:8px">نزّل ملف التقويم</a>' +
+          V.note('بينزّل ملف صغير، تدوس عليه فيفتح في تقويم الموبايل ويضيف اليوم مع تنبيه قبله بيوم.');
+      });
+    });
+    V.reg(379, 'ميزانية الفرح', 'جديد', function () {
+      V.wrap('ميزانية الفرح', 'الميزانية، اللي اتصرف، واللي فاضل', function (s) {
+        function render() { paintBudget(s, render); }
+        render();
+      });
+    });
     V.reg(376, 'صدّر الكلام', 'جديد', function () {
       V.wrap('صدّر الكلام', 'ملف نصي فيه كل رسايلكم', function (s) {
         var txt = transcript();
@@ -249,12 +364,13 @@
     locationButton();
     applyFont();
     paintShop();
+    paintMoney();
     var ob = new MutationObserver(function () { decorateActions(); linkify(); });
     ob.observe(document.body, { childList: true, subtree: true });
     setInterval(function () { locationButton(); decorateActions(); linkify(); }, 1500);
     setInterval(function () {
       var us = document.getElementById('scr-us');
-      if (us && !us.hidden && !document.getElementById('v4c-shop')) paintShop();
+      if (us && !us.hidden) { if (!document.getElementById('v4c-shop')) paintShop(); if (!document.getElementById('v4c-money')) paintMoney(); }
     }, 2000);
     V.v4c = { sendLocation: sendLocation, transcript: transcript, fontSize: fontSize, paintShop: paintShop };
   }
